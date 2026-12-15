@@ -1,12 +1,35 @@
 from pathlib import Path
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QIdentityProxyModel
 from PySide6.QtWidgets import (QDialog, QListWidget, QListWidgetItem, QVBoxLayout,
     QHBoxLayout, QFileDialog, QMessageBox, QAbstractItemView, QPushButton)
 from design import KeyboardFocus
-from media import videos, local, read_list, save_list, VIDEO
+from media import VIDEO_FILTER, PLAYLIST_FILTER, OPEN_FILTER, videos, local, open_queue, save_list
 
-FILTER = "Видео (" + " ".join("*" + x for x in VIDEO) + ")"
-PLAYLIST = "Плейлисты (*.m3u8 *.m3u)"
+
+class FolderPreview(QIdentityProxyModel):
+    """Let users see the videos without selecting a file instead of a directory."""
+
+    def flags(self, index):
+        flags = super().flags(index)
+        if index.isValid() and not self.sourceModel().isDir(self.mapToSource(index)):
+            flags &= ~Qt.ItemIsSelectable
+        return flags
+
+
+def folder_dialog(parent, directory):
+    dialog = QFileDialog(parent, "Добавить папку")
+    # Windows' native directory picker always hides files.
+    dialog.setOption(QFileDialog.DontUseNativeDialog)
+    dialog.setOption(QFileDialog.ReadOnly)
+    dialog.setFileMode(QFileDialog.Directory)
+    dialog.setOption(QFileDialog.ShowDirsOnly, False)
+    dialog.setNameFilter(VIDEO_FILTER)
+    dialog.setProxyModel(FolderPreview(dialog))
+    dialog.setLabelText(QFileDialog.Accept, "Добавить папку")
+    if directory:
+        dialog.setDirectory(directory)
+    dialog.resize(820, 500)
+    return dialog
 
 
 class Editor(QDialog):
@@ -64,33 +87,47 @@ class Editor(QDialog):
     def remove(self):
         self.list.takeItem(self.list.currentRow())
 
+    def directory(self):
+        item = self.list.currentItem()
+        return str(Path(item.data(Qt.UserRole)).parent) if item else ""
+
     def files(self):
-        names = QFileDialog.getOpenFileNames(self, "Добавить видео", "", FILTER)[0]
+        names = QFileDialog.getOpenFileNames(self, "Добавить видео", self.directory(), VIDEO_FILTER)[0]
         try:
             self.add([local(n) for n in names])
         except ValueError as exc:
             QMessageBox.warning(self, "Видео", str(exc))
 
     def folder(self):
-        name = QFileDialog.getExistingDirectory(self, "Добавить папку")
-        if name:
-            try:
-                self.add(videos(Path(name)))
-            except (OSError, ValueError) as exc:
-                QMessageBox.warning(self, "Папка", str(exc))
+        dialog = folder_dialog(self, self.directory())
+        try:
+            if dialog.exec():
+                paths = videos(dialog.selectedFiles()[0])
+                if not paths:
+                    raise ValueError("В этой папке нет поддерживаемых видео")
+                self.add(paths)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Папка", str(exc))
+        finally:
+            dialog.deleteLater()
 
     def load(self):
-        name = QFileDialog.getOpenFileName(self, "Открыть", "", PLAYLIST)[0]
-        if name:
-            try:
-                paths = read_list(Path(name))
-                self.list.clear()
-                self.add(paths)
-            except (OSError, ValueError) as exc:
-                QMessageBox.warning(self, "Плейлист", str(exc))
+        names = QFileDialog.getOpenFileNames(
+            self, "Открыть видео или плейлист", self.directory(), OPEN_FILTER)[0]
+        if not names:
+            return
+        try:
+            paths, index = open_queue(names)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Плейлист", str(exc))
+            return
+        self.list.clear()
+        self.add(paths)
+        self.list.setCurrentRow(index)
+        self.list.scrollToItem(self.list.currentItem())
 
     def save(self):
-        name = QFileDialog.getSaveFileName(self, "Сохранить", "Видео.m3u8", PLAYLIST)[0]
+        name = QFileDialog.getSaveFileName(self, "Сохранить", "Видео.m3u8", PLAYLIST_FILTER)[0]
         if name:
             try:
                 save_list(Path(name), self.paths())

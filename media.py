@@ -12,6 +12,16 @@ LISTS = [".m3u", ".m3u8"]
 SUBS = [".ass", ".ssa", ".srt"]
 
 
+def file_filter(label, extensions):
+    return label + " (" + " ".join("*" + ext for ext in extensions) + ")"
+
+
+VIDEO_FILTER = file_filter("Видео", VIDEO)
+PLAYLIST_FILTER = file_filter("Плейлисты", LISTS)
+OPEN_FILTER = ";;".join((file_filter("Видео и плейлисты", VIDEO + LISTS),
+                         VIDEO_FILTER, PLAYLIST_FILTER, "Все файлы (*)"))
+
+
 def local(path):
     if str(path).startswith(("//", "\\\\")) or "://" in str(path):
         raise ValueError("Поддерживаются только локальные файлы")
@@ -36,6 +46,28 @@ def read_list(path):
                 raise ValueError("Сетевые адреса в плейлисте не поддерживаются")
             result.append(local(path.parent / line))
     return result
+
+
+def open_queue(names):
+    """A single video selects its siblings. Explicit selections keep their order."""
+    paths = [local(name) for name in names]
+    files = []
+    for path in paths:
+        if not path.is_file():
+            raise ValueError(f"Файл недоступен — {path.name}")
+        ext = path.suffix.lower()
+        if ext in LISTS:
+            files.extend(read_list(path))
+        elif ext in VIDEO:
+            if len(paths) == 1:
+                siblings = videos(path.parent)
+                return siblings, siblings.index(path)
+            files.append(path)
+        else:
+            raise ValueError(f"Формат не поддерживается — {path.name}")
+    if not files:
+        raise ValueError("Список видео пуст")
+    return files, 0
 
 
 def save_list(path, files):

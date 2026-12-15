@@ -8,10 +8,10 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt, QSettings
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox, QFileDialog, QPushButton
 from PySide6.QtTest import QTest
 from player import Player, STYLE
-from playlist import Editor
+from playlist import Editor, folder_dialog
 from media import videos, read_list, save_list, clock
 
 
@@ -69,10 +69,77 @@ class Playback(unittest.TestCase):
             read_list(dest)
         self.assertEqual(clock(3601000), "1:00:01")
 
+    def test_open_episode_list(self):
+        season = self.folder / "S09"
+        season.mkdir()
+        clips = [season / name for name in ("01.AVI", "02.mkv", "03.WebM")]
+        for clip in clips:
+            clip.touch()
+        (season / "02.srt").touch()
+        playlist = season / "Сезон.m3u8"
+        save_list(playlist, clips[::-1])
+        editor = Editor(self.w, [self.file], 0)
+        with patch.object(QFileDialog, "getOpenFileNames") as choose:
+            choose.return_value = ([str(clips[1])], "")
+            editor.load()
+            first_filter = choose.call_args.args[3].split(";;")[0]
+            for pattern in ("*.avi", "*.mkv", "*.webm", "*.m3u", "*.m3u8"):
+                self.assertIn(pattern, first_filter.split("(")[1].rstrip(")").split())
+            self.assertEqual(editor.paths(), clips)
+            self.assertEqual(editor.list.currentRow(), 1)
+            choose.return_value = ([str(clips[2]), str(clips[0])], "")
+            editor.load()
+            self.assertEqual(editor.paths(), [clips[2], clips[0]])
+            choose.return_value = ([str(playlist)], "")
+            editor.load()
+            self.assertEqual(editor.paths(), clips[::-1])
+            choose.return_value = ([], "")
+            editor.load()
+            self.assertEqual(editor.paths(), clips[::-1])
+            choose.return_value = ([str(season / "02.srt")], "")
+            with patch.object(QMessageBox, "warning") as warning:
+                editor.load()
+                warning.assert_called_once()
+            self.assertEqual(editor.paths(), clips[::-1])
+
+    def test_add_folder_preview(self):
+        from PySide6.QtWidgets import QTreeView
+
+        folder = self.folder / "S10"
+        folder.mkdir()
+        for name in ("01.AVI", "02.WebM", "03.mkv", "notes.txt"):
+            (folder / name).touch()
+        dialog = folder_dialog(self.w, str(folder))
+        dialog.setViewMode(QFileDialog.Detail)
+        dialog.show()
+        try:
+            view = dialog.findChild(QTreeView)
+            model = view.model()
+            root = view.rootIndex()
+            self.wait(lambda: model.rowCount(root) >= 3)
+            rows = [model.index(i, 0, root) for i in range(model.rowCount(root))]
+            self.assertEqual({row.data() for row in rows}, {"01.AVI", "02.WebM", "03.mkv"})
+            self.assertFalse(any(row.flags() & Qt.ItemIsSelectable for row in rows))
+            self.assertEqual(Path(dialog.selectedFiles()[0]), folder)
+        finally:
+            dialog.close()
+            dialog.deleteLater()
+
+    def test_toolbar(self):
+        w = self.w
+        w.home.hide()
+        w.bar.show()
+        QTest.qWait(50)
+        self.assertFalse(any("Открыть файл" in b.accessibleName()
+                             for b in w.bar.findChildren(QPushButton)))
+        self.assertLessEqual(abs(w.play.mapTo(w.bar, w.play.rect().center()).x()
+                                 - w.bar.rect().center().x()), 1)
+        QTest.mouseClick(w.sound, Qt.LeftButton)
+        self.assertTrue(w.audio.isMuted())
+
     def test_mixed_video_navigation(self):
         from PySide6.QtCore import QMimeData, QPoint, QUrl
         from PySide6.QtGui import QDragEnterEvent
-        from PySide6.QtWidgets import QFileDialog, QPushButton
 
         w = self.w
         self.assertNotIn("Открыть папку", [b.text() for b in w.home.findChildren(QPushButton)])

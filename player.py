@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 os.environ.setdefault("QT_MEDIA_BACKEND", "ffmpeg")
-from PySide6.QtCore import QUrl, Qt, QEvent, QTimer, QSettings, QPropertyAnimation, QSize, QStandardPaths
+from PySide6.QtCore import QUrl, Qt, QEvent, QTimer, QSettings, QPropertyAnimation, QSize, QStandardPaths, QTranslator, QLibraryInfo
 from PySide6.QtGui import QIcon, QShortcut
 from PySide6.QtMultimedia import QMediaPlayer, QMediaMetaData
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
@@ -15,10 +15,8 @@ from PySide6.QtWidgets import (
     QMessageBox, QFileDialog,
 )
 from design import STYLE, LOGO, KeyboardFocus, icon, pix
-from media import Engine, VIDEO, LISTS, SUBS, local, videos, read_list, save_list, cues, clock
+from media import Engine, VIDEO, LISTS, SUBS, OPEN_FILTER, local, open_queue, cues, clock
 
-FILTER = "Видео (" + " ".join("*" + x for x in VIDEO) + ")"
-PLAYLIST = "Плейлисты (*.m3u8 *.m3u)"
 RATES = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3)
 HELP = """Ctrl+O    Открыть файл
 P    Плейлист     T    Дорожки
@@ -165,13 +163,13 @@ class Player(QWidget):
             timeline.addWidget(w)
         row = QHBoxLayout()
         layout.addLayout(row)
-        button(row, "Открыть файл (Ctrl+O)", self.choose, "file")
-        button(row, "Звук (M)", self.mute, "sound")
-        self.sound = row.itemAt(1).widget()
+        row.setSpacing(8)
+        self.sound = button(row, "Звук (M)", self.mute, "sound")
         self.volume = Timeline(Qt.Horizontal)
         self.volume.setAccessibleName("Громкость")
         self.volume.setRange(0, 100)
-        self.volume.setFixedWidth(78)
+        # Balance the four buttons on the right to center the transport controls.
+        self.volume.setFixedWidth(3 * self.sound.width() + 2 * row.spacing())
         self.volume.valueChanged.connect(lambda v: self.audio.setVolume(v / 100))
         self.volume.setValue(80)
         row.addWidget(self.volume)
@@ -350,7 +348,7 @@ class Player(QWidget):
         m.deleteLater()
 
     def choose(self):
-        name = QFileDialog.getOpenFileName(self, "Открыть", "", FILTER+";;"+PLAYLIST)[0]
+        name = QFileDialog.getOpenFileName(self, "Открыть", "", OPEN_FILTER)[0]
         if name:
             self.open_path(name)
 
@@ -373,22 +371,9 @@ class Player(QWidget):
     def open_path(self, name):
         try:
             path = local(name)
-            ext = path.suffix.lower()
-            i = 0
-            if not path.is_file():
-                raise ValueError("Выберите доступный видеофайл или плейлист")
-            if ext in LISTS:
-                files = read_list(path)
-            elif ext in SUBS and self.current:
+            if path.suffix.lower() in SUBS and self.current:
                 return self.load_sub(path)
-            elif ext in VIDEO:
-                files = videos(path.parent)
-                i = files.index(path)
-            else:
-                raise ValueError("Файл недоступен или формат не поддерживается")
-            if not files:
-                raise ValueError("Список видео пуст")
-            self.files = files
+            self.files, i = open_queue([path])
             self.start(i)
         except (OSError, ValueError) as exc:
             self.warn(str(exc))
@@ -532,6 +517,9 @@ class Player(QWidget):
 def main():
     app = QApplication(sys.argv[:1])
     app.setApplicationName("VortexMedia")
+    translator = QTranslator(app)
+    if translator.load("qtbase_ru", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(translator)
     app.setStyleSheet(STYLE)
     folder = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
     folder.mkdir(parents=True, exist_ok=True)

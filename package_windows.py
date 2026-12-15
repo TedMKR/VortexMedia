@@ -16,7 +16,7 @@ if not pix(LOGO, 128).save(str(stage / "VortexMedia.ico")):
 qt = stage / "PySide6"
 modules = {"Core", "Gui", "Widgets", "Multimedia", "MultimediaWidgets", "Network", "Svg", "OpenGL"}
 keep = {f"Qt{x}.pyd" for x in modules} | {f"Qt6{x}.dll" for x in modules}
-keep.update(["pyside6.abi3.dll", "opengl32sw.dll", "plugins/platforms/qwindows.dll",
+keep.update(["translations/qtbase_ru.qm", "pyside6.abi3.dll", "opengl32sw.dll", "plugins/platforms/qwindows.dll",
              "plugins/multimedia/ffmpegmediaplugin.dll", "plugins/styles/qmodernwindowsstyle.dll"])
 for path in qt.rglob("*"):
     if path.is_dir() or path.relative_to(qt).as_posix() in keep:
