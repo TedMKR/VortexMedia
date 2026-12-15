@@ -99,11 +99,11 @@ class Playback(unittest.TestCase):
         self.assertEqual(editor.list.count(), 3)
 
     def test_playlist_controls(self):
-        editor = Editor(self.w, [self.file, self.second], 0)
-        editor.show()
-        editor.activateWindow()
+        self.w.files, self.w.index = [self.file, self.second], 0
+        self.w.queue()
+        editor = self.w.editor
         QTest.qWait(60)
-        buttons = {b.text(): b for b in editor.findChildren(QPushButton)}
+        buttons = {b.text(): b for b in editor.findChildren(QPushButton) if b.text()}
         self.assertEqual(set(buttons), {"+ Файлы", "+ Папка", "Очистить список",
                                         "Сохранить", "Воспроизвести"})
         buttons["Сохранить"].setFocus()
@@ -117,7 +117,73 @@ class Playback(unittest.TestCase):
         self.assertEqual(editor.paths(), [self.file])
         buttons["Очистить список"].click()
         self.assertEqual(editor.paths(), [])
-        editor.close()
+        self.assertTrue(editor.empty.isVisible())
+        editor.dismiss.click()
+        self.assertIsNone(self.w.editor)
+        self.assertTrue(self.w.home.isVisible())
+
+    def test_playlist_transparency(self):
+        w = self.w
+        w.current = self.file
+        w.files, w.index = [self.file, self.second], 0
+        w.queue()
+        QTest.qWait(220)
+        samples = []
+        for background in ("black", "white"):
+            w.view.setStyleSheet(f"background:{background}; border:none")
+            image = w.grab().toImage()
+
+            def sample(panel, y):
+                scale = image.devicePixelRatio()
+                return image.pixelColor(round((panel.x() + 300) * scale),
+                                        round((panel.y() + y) * scale))
+
+            # Sample an unselected row and a blank part of the playback bar.
+            row = w.editor.list.visualItemRect(w.editor.list.item(1))
+            color = sample(w.editor, w.editor.list.y() + row.center().y())
+            self.assertEqual(color, sample(w.bar, 4))
+            samples.append(color)
+        self.assertNotEqual(*samples)
+        QTest.mouseClick(w.view.viewport(), Qt.LeftButton)
+        self.assertIsNone(w.editor)
+
+    def test_playlist_overlay(self):
+        w = self.w
+        w.open_path(self.file)
+        self.wait(lambda: w.p.position() > 100)
+        w.files, w.index = [self.file, self.second] * 30, 30
+        w.playlist_button.click()
+        editor = w.editor
+        self.assertFalse(editor.isWindow())
+        self.assertTrue(w.playlist_button.isChecked())
+        for width, height in [(1050, 630), (870, 572), (650, 380), (1920, 1080)]:
+            w.resize(width, height)
+            QTest.qWait(50)
+            panel = editor.geometry()
+            self.assertEqual(panel.x(), w.bar.x())
+            self.assertEqual(panel.width(), w.bar.width())
+            self.assertGreaterEqual(panel.top(), 12)
+            self.assertEqual(w.bar.y() - panel.bottom() - 1, 12)
+            self.assertTrue(w.bar.isVisible())
+            self.assertFalse(w.timer.isActive())
+            self.assertGreater(editor.list.verticalScrollBar().maximum(), 0)
+            current = editor.list.visualItemRect(editor.list.currentItem())
+            self.assertTrue(editor.list.viewport().rect().contains(current))
+        QTest.keyClick(editor.list, Qt.Key_Down)
+        self.assertEqual(editor.list.currentRow(), 31)
+        self.assertEqual(w.volume.value(), 80)
+        QTest.keyClick(editor.list, Qt.Key_Escape)
+        self.assertIsNone(w.editor)
+        self.assertFalse(w.playlist_button.isChecked())
+        self.assertTrue(w.timer.isActive())
+        QTest.keyClick(w, Qt.Key_P)
+        QTest.keyClick(w.editor.list, Qt.Key_P)
+        self.assertIsNone(w.editor)
+        w.queue()
+        QTest.keyClick(w.editor.list, Qt.Key_Down)
+        QTest.keyClick(w.editor.list, Qt.Key_Return)
+        self.assertIsNone(w.editor)
+        self.assertEqual(w.current, self.second)
 
     def test_hide_home_during_dialogs(self):
         w = self.w

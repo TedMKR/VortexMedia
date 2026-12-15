@@ -91,6 +91,7 @@ class Player(QWidget):
         self.seeking = False
         self.seek_timer = QTimer(self)
         self.seek_timer.timeout.connect(self.hold_seek)
+        self.editor = None
         self.current = None
         self.resume = 0
         self.track_timer = QTimer(self, singleShot=True, interval=180)
@@ -190,7 +191,8 @@ class Player(QWidget):
         button(row, "Следующее (→)", lambda: self.step(1), "next")
         row.addStretch()
         self.track_button = button(row, "Озвучка и субтитры (T)", self.tracks, "tracks")
-        button(row, "Плейлист (P)", self.queue, "list")
+        self.playlist_button = button(row, "Плейлист (P)", self.queue, "list")
+        self.playlist_button.setCheckable(True)
         button(row, "На весь экран (F)", self.full, "full")
         self.menu_button = button(row, "Меню", self.menu, "more")
         self.effect = QGraphicsOpacityEffect(self.bar)
@@ -230,7 +232,8 @@ class Player(QWidget):
                 self.place_caption()
             if self.fade.endValue() != 1:
                 self.animate(1)
-            self.timer.start()
+            if self.editor is None:
+                self.timer.start()
 
     def adjust_volume(self, steps):
         self.volume.setValue(self.volume.value() + steps * 5)
@@ -285,6 +288,8 @@ class Player(QWidget):
             if self.current and event.type() in (QEvent.KeyPress, QEvent.KeyRelease):
                 if (event.type() == QEvent.KeyRelease or event.modifiers() == Qt.NoModifier) and self.arrow_key(event):
                     return True
+            if event.type() == QEvent.MouseButtonPress and obj is self.view.viewport():
+                self.close_queue()
             if event.type() == QEvent.Wheel and self.current and obj is self.view.viewport():
                 self.wake()
                 self.wheel_delta += event.angleDelta().y()
@@ -304,6 +309,8 @@ class Player(QWidget):
         self.home.setGeometry(self.rect())
         width = min(820, self.width() - 32)
         self.bar.setGeometry((self.width()-width)//2, self.height()-118, width, 96)
+        if self.editor is not None:
+            self.editor.place()
         self.place_caption()
 
     def place_caption(self):
@@ -368,7 +375,9 @@ class Player(QWidget):
             self.showFullScreen()
 
     def escape(self):
-        if self.isFullScreen():
+        if self.editor is not None:
+            self.close_queue()
+        elif self.isFullScreen():
             self.showMaximized() if self.maximized else self.showNormal()
 
     def mute(self):
@@ -435,6 +444,7 @@ class Player(QWidget):
         self.show_popup(self.main_menu(), self.menu_button)
 
     def choose(self):
+        self.close_queue()
         self.home.hide()
         self.repaint()
         try:
@@ -480,6 +490,7 @@ class Player(QWidget):
     def failed(self, msg):
         if self.current:
             logging.error("%s: %s", self.current, msg)
+            self.close_queue()
             self.cancel_arrow()
             self.current = None
             self.p.stop()
@@ -503,6 +514,8 @@ class Player(QWidget):
             self.start((self.index+delta) % len(self.files))
 
     def start(self, i, auto=False):
+        if not auto:
+            self.close_queue()
         self.cancel_arrow()
         self.home.hide()
         self.caption.hide()
@@ -580,6 +593,7 @@ class Player(QWidget):
             self.show_popup(self.track_menu(), self.track_button)
 
     def show_popup(self, menu, trigger):
+        self.close_queue()
         self.cancel_arrow()
         size = menu.sizeHint()
         anchor = trigger.mapToGlobal(trigger.rect().center())
@@ -626,11 +640,33 @@ class Player(QWidget):
 
     def queue(self):
         from playlist import Editor
-        editor = Editor(self, self.files, self.index)
-        if editor.exec():
-            self.files = editor.paths()
-            self.start(editor.list.currentRow())
-        editor.deleteLater()
+        if self.editor is not None:
+            self.close_queue()
+            return
+        self.cancel_arrow()
+        self.editor = Editor(self, self.files, self.index)
+        self.editor.accepted.connect(self.play_selection)
+        self.editor.dismissed.connect(self.close_queue)
+        self.home.hide()
+        self.wake()
+        self.timer.stop()
+        self.playlist_button.setChecked(True)
+        self.editor.show()
+        self.editor.list.setFocus()
+
+    def play_selection(self):
+        self.files = self.editor.paths()
+        self.start(self.editor.list.currentRow())
+
+    def close_queue(self):
+        if self.editor is None:
+            return
+        self.editor.hide()
+        self.editor.deleteLater()
+        self.editor = None
+        self.playlist_button.setChecked(False)
+        self.home.setVisible(self.current is None)
+        self.wake()
 
 
 def main():

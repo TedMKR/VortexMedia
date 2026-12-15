@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QRect, QEvent
+from PySide6.QtCore import Qt, QRect, QEvent, Signal, QSize
 from PySide6.QtGui import QShortcut
-from PySide6.QtWidgets import (QDialog, QListWidget, QListWidgetItem, QVBoxLayout,
+from PySide6.QtWidgets import (QFrame, QLabel, QListWidget, QListWidgetItem, QVBoxLayout,
     QHBoxLayout, QFileDialog, QMessageBox, QAbstractItemView, QStyledItemDelegate)
 from design import Button, KeyboardFocus, icon
 from media import VIDEO_FILTER, PLAYLIST_FILTER, videos, local, save_list
@@ -34,6 +34,9 @@ class PlaylistView(QListWidget):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setTextElideMode(Qt.ElideMiddle)
         self.setMouseTracking(True)
+        self.setVerticalScrollMode(QAbstractItemView.ScrollPerItem)
+        self.setUniformItemSizes(True)
+        self.viewport().setAutoFillBackground(False)
         self.pressed_item = None
 
     def delete_target(self, pos):
@@ -67,35 +70,99 @@ class PlaylistView(QListWidget):
         super().mouseReleaseEvent(event)
 
 
-class Editor(QDialog):
+class Editor(QFrame):
+    accepted = Signal()
+    dismissed = Signal()
+
     def __init__(self, parent, files, index):
         super().__init__(parent)
-        self.setWindowTitle("Плейлист")
-        self.resize(740, 460)
+        self.setObjectName("playlistPanel")
+        self.setAccessibleName("Плейлист")
         self.keyboard_focus = KeyboardFocus(self)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 8, 12, 12)
+        layout.setSpacing(8)
+        header = QHBoxLayout()
+        header.setSpacing(0)
+        title = QLabel("Плейлист")
+        title.setObjectName("menuHeading")
+        header.addWidget(title)
+        self.counter = QLabel()
+        self.counter.setObjectName("playlistCount")
+        header.addWidget(self.counter)
+        header.addStretch()
+        self.dismiss = Button()
+        self.dismiss.setObjectName("tool")
+        self.dismiss.setIcon(icon("close"))
+        self.dismiss.setIconSize(QSize(18, 18))
+        self.dismiss.setFixedSize(32, 32)
+        self.dismiss.setToolTip("Закрыть плейлист (Esc)")
+        self.dismiss.setAccessibleName("Закрыть плейлист")
+        self.dismiss.clicked.connect(self.dismissed)
+        header.addWidget(self.dismiss)
+        layout.addLayout(header)
+
         self.list = PlaylistView()
-        self.list.itemDoubleClicked.connect(self.accept)
-        layout.addWidget(self.list)
-        self.add(files)
-        if index >= 0:
-            self.list.setCurrentRow(index)
+        self.list.itemActivated.connect(self.accept)
+        layout.addWidget(self.list, 1)
+        self.empty = QLabel("Добавьте видео или папку", self.list.viewport())
+        self.empty.setObjectName("hint")
+        self.empty.setAlignment(Qt.AlignCenter)
+        self.empty.setAttribute(Qt.WA_TransparentForMouseEvents)
+        QVBoxLayout(self.list.viewport()).addWidget(self.empty)
         row = QHBoxLayout()
+        row.setSpacing(8)
         layout.addLayout(row)
         for label, action in [
             ("+ Файлы", self.files), ("+ Папка", self.folder), ("Сохранить", self.save),
             ("Очистить список", self.list.clear), ("Воспроизвести", self.accept),
         ]:
             btn = Button(label)
-            btn.installEventFilter(self.keyboard_focus)
-            btn.installEventFilter(self)
             btn.clicked.connect(action)
             btn.setAutoDefault(False)
             row.addWidget(btn)
         btn.setObjectName("primary")
-        btn.setDefault(True)
-        self.list.setFocus()
-        QShortcut("Delete", self, activated=lambda: self.list.takeItem(self.list.currentRow()))
+        for button in self.findChildren(Button):
+            button.installEventFilter(self.keyboard_focus)
+            button.installEventFilter(self)
+            button.setCursor(Qt.PointingHandCursor)
+        self.setFocusProxy(self.list)
+        self.add(files)
+        if index >= 0:
+            self.list.setCurrentRow(index)
+        model = self.list.model()
+        model.rowsRemoved.connect(self.update_list)
+        model.modelReset.connect(self.update_list)
+        QShortcut("Delete", self, context=Qt.WidgetWithChildrenShortcut,
+                  activated=lambda: self.list.takeItem(self.list.currentRow()))
+
+    def update_list(self):
+        count = self.list.count()
+        self.counter.setText(str(count))
+        self.empty.setVisible(not count)
+        self.place()
+
+    def place(self):
+        player = self.parentWidget()
+        bar = player.bar.geometry()
+        # Keep both panels on the same horizontal grid. Only the list scrolls.
+        bottom = bar.top() - 12 if player.current else player.height() - 16
+        fixed_height = self.sizeHint().height() - self.list.sizeHint().height()
+        row_height = max(1, self.list.sizeHintForRow(0)) if self.list.count() else 36
+        available_rows = max(1, (bottom - 16 - fixed_height) // row_height)
+        rows = min(available_rows, 10, max(3, self.list.count()))
+        height = fixed_height + rows * row_height
+        top = bottom - height if player.current else (player.height() - height) // 2
+        current = self.list.currentItem()
+        keep_visible = current and self.list.viewport().rect().intersects(self.list.visualItemRect(current))
+        self.setGeometry(bar.x(), top, bar.width(), height)
+        if keep_visible:
+            self.list.scrollToItem(current)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.list.currentItem():
+            self.list.scrollToItem(self.list.currentItem(), QAbstractItemView.PositionAtCenter)
 
     def eventFilter(self, obj, event):
         if (event.type() == QEvent.KeyPress and event.key() in (Qt.Key_Up, Qt.Key_Down)
@@ -109,7 +176,7 @@ class Editor(QDialog):
         if self.list.count():
             if self.list.currentRow() < 0:
                 self.list.setCurrentRow(0)
-            super().accept()
+            self.accepted.emit()
 
     def add(self, files):
         for path in files:
@@ -119,6 +186,7 @@ class Editor(QDialog):
             self.list.addItem(item)
         if self.list.count() and self.list.currentRow() < 0:
             self.list.setCurrentRow(0)
+        self.update_list()
 
     def paths(self):
         return [Path(self.list.item(i).data(Qt.UserRole)) for i in range(self.list.count())]
