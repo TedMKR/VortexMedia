@@ -19,13 +19,16 @@ from media import Engine, VIDEO, LISTS, SUBS, local, videos, read_list, save_lis
 
 FILTER = "Видео (" + " ".join("*" + x for x in VIDEO) + ")"
 PLAYLIST = "Плейлисты (*.m3u8 *.m3u)"
+RATES = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3)
 HELP = """Ctrl+O    Открыть файл
 Ctrl+Shift+O    Открыть папку
 P    Плейлист     T    Дорожки
 ← / →    Предыдущее / следующее видео
 J / L    Назад / вперёд на 10 секунд
 Пробел    Пауза / воспроизведение
-+ / −    Громкость     M    Без звука
+[ / ]    Скорость     0    Обычная скорость
++ / − или колесо    Громкость     M    Без звука
+Ctrl+T    Поверх всех окон
 F    На весь экран     Esc    Выйти из режима
 F1    Справка     Ctrl+Q    Закрыть"""
 
@@ -87,6 +90,7 @@ class Player(QWidget):
         self.settings = QSettings("VortexMedia", "Player")
         self.files, self.external = [], []
         self.index = -1
+        self.wheel_delta = 0
         self.current = None
         self.resume = 0
         self.track_timer = QTimer(self, singleShot=True, interval=180)
@@ -192,6 +196,8 @@ class Player(QWidget):
     def faded(self):
         if not self.effect.opacity():
             self.bar.hide()
+            if self.current and self.p.isPlaying():
+                self.view.viewport().setCursor(Qt.BlankCursor)
             self.place_caption()
 
     def hide_controls(self):
@@ -207,6 +213,7 @@ class Player(QWidget):
         self.fade.start()
 
     def wake(self):
+        self.view.viewport().unsetCursor()
         if self.current:
             if self.bar.isHidden():
                 self.bar.show()
@@ -220,6 +227,16 @@ class Player(QWidget):
             if event.type() in (QEvent.MouseMove, QEvent.KeyPress, QEvent.ShortcutOverride,
                                 QEvent.MouseButtonPress, QEvent.HoverMove):
                 self.wake()
+            if event.type() == QEvent.Wheel and self.current and obj is self.view.viewport():
+                self.wake()
+                self.wheel_delta += event.angleDelta().y()
+                steps = int(self.wheel_delta / 120)
+                self.wheel_delta -= steps * 120
+                if steps:
+                    self.volume.setValue(self.volume.value() + steps * 5)
+                    if self.audio.isMuted():
+                        self.mute()
+                return True
             if event.type() == QEvent.MouseButtonDblClick and obj is self.view.viewport():
                 self.full()
         return False
@@ -255,7 +272,10 @@ class Player(QWidget):
 
     def shortcuts(self):
         for key, fn in {
+            "Ctrl+T": self.pin,
             "Ctrl+O": self.choose, "Ctrl+Shift+O": self.folder, "Ctrl+Q": self.close,
+            "[": lambda: self.change_speed(-1), "]": lambda: self.change_speed(1),
+            "0": lambda: self.p.setPlaybackRate(1),
             "Space": self.toggle, "F": self.full, "Esc": self.escape, "M": self.mute,
             "Left": lambda: self.step(-1), "Right": lambda: self.step(1),
             "J": lambda: self.engine.seek(self.p.position()-10000),
@@ -297,8 +317,30 @@ class Player(QWidget):
         else:
             self.p.play()
 
+    def pin(self):
+        enabled = bool(self.windowFlags() & Qt.WindowStaysOnTopHint)
+        state = self.windowState()
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, not enabled)
+        self.setWindowState(state)
+        self.show()
+        self.wake()
+
+    def change_speed(self, delta):
+        current = min(range(len(RATES)), key=lambda i: abs(RATES[i] - self.p.playbackRate()))
+        self.p.setPlaybackRate(RATES[max(0, min(len(RATES)-1, current+delta))])
+
     def menu(self):
         m = QMenu(self)
+        rates = m.addMenu(f"Скорость     {self.p.playbackRate():g}×")
+        for rate in RATES:
+            action = rates.addAction(f"{rate:g}×")
+            action.setCheckable(True)
+            action.setChecked(rate == self.p.playbackRate())
+            action.triggered.connect(lambda _, r=rate: self.p.setPlaybackRate(r))
+        pin = m.addAction("Поверх всех окон    Ctrl+T", self.pin)
+        pin.setCheckable(True)
+        pin.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
+        m.addSeparator()
         for title, fn in [("Открыть файл    Ctrl+O", self.choose),
                           ("Открыть папку    Ctrl+Shift+O", self.folder),
                           ("Плейлист    P", self.queue), ("Горячие клавиши    F1", self.help),

@@ -100,6 +100,27 @@ class Playback(unittest.TestCase):
             ask.assert_called_once()
         self.assertEqual(w.current, self.file)
 
+    def test_speed_and_volume(self):
+        from PySide6.QtGui import QWheelEvent
+        from PySide6.QtCore import QPoint, QPointF
+        w = self.w
+        w.open_path(self.file)
+        self.wait(lambda: w.p.position() > 100)
+        QTest.keyClick(w, Qt.Key_BracketRight)
+        self.assertEqual(w.p.playbackRate(), 1.25)
+        QTest.keyClick(w, Qt.Key_0)
+        self.assertEqual(w.p.playbackRate(), 1)
+        for delta in (60, 60):
+            wheel = QWheelEvent(QPointF(), QPointF(), QPoint(), QPoint(0, delta),
+                                Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
+            self.app.sendEvent(w.view.viewport(), wheel)
+        self.assertEqual(w.volume.value(), 85)
+        w.pin()
+        self.assertTrue(w.windowFlags() & Qt.WindowStaysOnTopHint)
+        w.pin()
+        self.assertFalse(w.windowFlags() & Qt.WindowStaysOnTopHint)
+        self.assertTrue(w.isVisible())
+
     def test_end(self):
         w = self.w
         w.open_path(self.file)
@@ -107,6 +128,9 @@ class Playback(unittest.TestCase):
         w.engine.seek(4700)
         self.wait(lambda: w.current == self.second and w.p.position()>0)
         self.wait(lambda: w.bar.isHidden())
+        self.assertEqual(w.view.viewport().cursor().shape(), Qt.BlankCursor)
+        w.wake()
+        self.assertNotEqual(w.view.viewport().cursor().shape(), Qt.BlankCursor)
 
     def test_corrupt(self):
         bad = self.folder/"broken.mp4"
