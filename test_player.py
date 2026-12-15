@@ -120,7 +120,7 @@ class Playback(unittest.TestCase):
             rows = [model.index(i, 0, root) for i in range(model.rowCount(root))]
             self.assertEqual({row.data() for row in rows}, {"01.AVI", "02.WebM", "03.mkv"})
             self.assertFalse(any(row.flags() & Qt.ItemIsSelectable for row in rows))
-            self.assertEqual(Path(dialog.selectedFiles()[0]), folder)
+            self.assertTrue(folder.samefile(dialog.selectedFiles()[0]))
         finally:
             dialog.close()
             dialog.deleteLater()
