@@ -47,12 +47,17 @@ def check_registration(installed):
     check(TYPE + r'\DefaultIcon', '', str(ROOT / 'VortexVideo.ico') + ',0')
     for key in (APP, TYPE):
         check(key + r'\shell\open\command', '', COMMAND)
+    verb_text = {
+        'ru': 'Открыть в VortexMedia',
+        'en': 'Open with VortexMedia',
+        'zh_CN': '使用 VortexMedia 打开',
+    }[sys.argv[4]] if installed else None
     for ext in EXTENSIONS:
         check(APP + r'\SupportedTypes', ext, '')
         check(CAPS + r'\FileAssociations', ext, 'VortexMedia.Video')
         check(fr'{CLASSES}\{ext}\OpenWithProgids', 'VortexMedia.Video', '')
         verb = fr'{CLASSES}\SystemFileAssociations\{ext}\shell\VortexMedia'
-        check(verb, 'MUIVerb', 'Открыть в VortexMedia')
+        check(verb, 'MUIVerb', verb_text)
         check(verb, 'Icon', f'{EXE},0')
         check(verb + r'\command', '', COMMAND)
 

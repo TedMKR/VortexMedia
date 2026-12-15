@@ -13,7 +13,7 @@
   WriteRegStr HKCU "${CAPABILITIES}\FileAssociations" "${ext}" "${PROGID}"
   WriteRegStr HKCU "${CLASSES}\${ext}\OpenWithProgids" "${PROGID}" ""
   !define VERB "${CLASSES}\SystemFileAssociations\${ext}\shell\VortexMedia"
-  WriteRegStr HKCU "${VERB}" "MUIVerb" "Открыть в VortexMedia"
+  WriteRegStr HKCU "${VERB}" "MUIVerb" "$(OpenVideo)"
   WriteRegStr HKCU "${VERB}" "Icon" "$INSTDIR\VortexMedia.exe,0"
   WriteRegStr HKCU "${VERB}" "MultiSelectModel" "Single"
   WriteRegStr HKCU "${VERB}\command" "" '${OPEN_CMD}'
@@ -34,14 +34,14 @@
   WriteRegStr HKCU "${PROGRAM}\DefaultIcon" "" "$INSTDIR\VortexMedia.exe,0"
   WriteRegStr HKCU "${PROGRAM}\shell\open\command" "" '${OPEN_CMD}'
 
-  WriteRegStr HKCU "${TYPE}" "" "Видео VortexMedia"
+  WriteRegStr HKCU "${TYPE}" "" "$(VideoType)"
   WriteRegStr HKCU "${TYPE}\DefaultIcon" "" "$INSTDIR\VortexVideo.ico,0"
   WriteRegStr HKCU "${TYPE}\shell\open\command" "" '${OPEN_CMD}'
   WriteRegStr HKCU "${TYPE}\Application" "ApplicationName" "VortexMedia"
   WriteRegStr HKCU "${TYPE}\Application" "ApplicationIcon" "$INSTDIR\VortexMedia.exe,0"
 
   WriteRegStr HKCU "${CAPABILITIES}" "ApplicationName" "VortexMedia"
-  WriteRegStr HKCU "${CAPABILITIES}" "ApplicationDescription" "Проигрыватель локальных видеофайлов"
+  WriteRegStr HKCU "${CAPABILITIES}" "ApplicationDescription" "$(Description)"
   WriteRegStr HKCU "${CAPABILITIES}" "ApplicationIcon" "$INSTDIR\VortexMedia.exe,0"
   !insertmacro VideoTypes RegisterVideo
   WriteRegStr HKCU "${REGISTERED}" "VortexMedia" "${CAPABILITIES}"

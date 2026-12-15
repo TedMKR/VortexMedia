@@ -3,6 +3,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from html import escape
 
+from localization import tr
 from PySide6.QtCore import QLocale, Qt, QTimer, Signal, Slot
 from PySide6.QtMultimedia import QMediaMetaData as Key
 
@@ -58,7 +59,11 @@ def language_name(language):
     if not language or language in (QLocale.AnyLanguage, QLocale.C):
         return ""
     if language == QLocale.English:
-        return "Английский"
+        return tr("Английский")
+    if language == QLocale.Russian:
+        return tr("Русский")
+    if language == QLocale.Chinese:
+        return tr("Китайский")
     native = QLocale(language).nativeLanguageName()
     return native[:1].upper() + native[1:]
 
@@ -77,7 +82,7 @@ def track_label(data, extra, audio):
     lang = language_name(language)
     if lang and title.casefold() in (lang.casefold(), data.stringValue(Key.Language).casefold()):
         title = ""
-    name = " · ".join(filter(None, (title, lang))) or "Дорожка"
+    name = " · ".join(filter(None, (title, lang))) or tr("Дорожка")
     if not audio:
         fmt = clean(extra and extra.format)
         if extra and extra.codec_id == "S_TEXT/UTF8":
@@ -93,7 +98,7 @@ def track_label(data, extra, audio):
         count = clean(extra.channel_s)
         if count.isdecimal() and len(count) <= 2:
             lfe = int("LFE" in clean(extra.channel_layout).split())
-            channels = f"{int(count)-lfe}.{lfe}" if extra.channel_layout else f"{count} кан."
+            channels = f"{int(count)-lfe}.{lfe}" if extra.channel_layout else f"{count} " + tr("кан.")
     bitrate = ""
     # Matroska can store only a per-track BPS tag, especially for AAC.
     for rate in (data.value(Key.AudioBitRate), extra and extra.bit_rate, extra and extra.bps):
@@ -102,7 +107,7 @@ def track_label(data, extra, audio):
         except (TypeError, ValueError, OverflowError):
             continue
         if kbps > 0:
-            bitrate = f"{kbps} кбит/с"
+            bitrate = f"{kbps} " + tr("кбит/с")
             break
     sound = " ".join(filter(None, (codec, channels)))
     return name, " · ".join(filter(None, (sound, bitrate)))
@@ -132,7 +137,7 @@ class TrackMenu(PopupMenu):
     def section(self, title, tracks, active, setter, audio):
         self.heading(title)
         if not tracks:
-            self.addAction("Нет встроенных дорожек").setEnabled(False)
+            self.addAction(tr("Нет встроенных дорожек")).setEnabled(False)
         for i, data in enumerate(tracks):
             action = self.addAction("")
             action.setCheckable(True)

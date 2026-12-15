@@ -18,9 +18,12 @@ if ($LASTEXITCODE) { throw 'Fixture generation failed' }
 python ci/explorer.py snapshot "$root" "$clip"
 if ($LASTEXITCODE) { throw 'Failed to snapshot file associations' }
 
-foreach ($pass in 1..2) {
-    $proc = Start-Process $installer -ArgumentList '/S' -Wait -PassThru
-    if ($proc.ExitCode) { throw "Install pass $pass failed" }
+python ci/language_dialog.py $installer
+if ($LASTEXITCODE -or (Test-Path $key)) { throw 'Installer language picker failed' }
+
+foreach ($language in 'ru', 'en', 'zh_CN') {
+    $proc = Start-Process $installer -ArgumentList '/S', "/LANG=$language" -Wait -PassThru
+    if ($proc.ExitCode) { throw "Install $language failed" }
     if ((Get-ItemProperty $key).DisplayName -ne 'VortexMedia') { throw 'Missing registration' }
     foreach ($link in $links) {
         if (!(Test-Path $link)) { throw "Missing shortcut $link" }
@@ -29,10 +32,10 @@ foreach ($pass in 1..2) {
             throw "Incorrect shortcut $link"
         }
     }
-    python ci/explorer.py installed "$root" "$clip"
-    if ($LASTEXITCODE) { throw "Explorer registration failed after install pass $pass" }
-    & "$root\python.exe" -B ci/smoke.py $clip $root
-    if ($LASTEXITCODE) { throw "Playback failed after install pass $pass" }
+    python ci/explorer.py installed "$root" "$clip" $language
+    if ($LASTEXITCODE) { throw "Explorer registration failed after install $language" }
+    & "$root\python.exe" -B ci/smoke.py $clip $root $language
+    if ($LASTEXITCODE) { throw "Playback failed after install $language" }
 }
 
 $proc = Start-Process "$root\Uninstall.exe" -ArgumentList '/S' -Wait -PassThru

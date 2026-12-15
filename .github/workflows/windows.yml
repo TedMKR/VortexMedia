@@ -1,7 +1,7 @@
 name: Windows x64
 on:
   push:
-    branches: [desktop-player, main]
+    branches: [desktop-player, main, feature/interface-languages]
     tags: ['v*']
   pull_request:
     branches: [main]

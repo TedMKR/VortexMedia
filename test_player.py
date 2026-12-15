@@ -58,6 +58,43 @@ class Playback(unittest.TestCase):
             QTest.qWait(30)
         self.assertTrue(fn())
 
+    def test_interface_languages(self):
+        from PySide6.QtWidgets import QMenu
+        from localization import language, set_language
+        from media import open_filter
+
+        self.addCleanup(set_language, "ru")
+        w = self.w
+        w.open_path(self.file)
+        self.wait(lambda: w.p.position() > 100)
+        w.p.pause()
+        position = w.p.position()
+        for code, name, menu, playlist, shortcuts, subtitles, videos in (
+            ("en", "English", "Menu", "Playlist", "Keyboard shortcuts", "Load subtitles…", "Videos"),
+            ("zh_CN", "简体中文", "菜单", "播放列表", "快捷键", "加载字幕…", "视频"),
+            ("ru", "Русский", "Меню", "Плейлист", "Горячие клавиши", "Загрузить субтитры…", "Видео"),
+        ):
+            popup = w.main_menu()
+            submenu = next(m for m in popup.findChildren(QMenu)
+                           if any(a.text() == name for a in m.actions()))
+            next(a for a in submenu.actions() if a.text() == name).trigger()
+            self.assertEqual(language(), code)
+            self.assertEqual(w.settings.value("language"), code)
+            self.assertEqual(w.menu_button.toolTip(), menu)
+            self.assertEqual(w.guide.title.text(), shortcuts)
+            self.assertTrue(open_filter().startswith(videos))
+            self.assertEqual(w.track_menu().actions()[-1].text(), subtitles)
+            self.assertIn(playlist, [b.text() for b in w.home.findChildren(QPushButton)])
+            w.queue()
+            self.assertEqual(w.editor.accessibleName(), playlist)
+            w.close_queue()
+            self.assertEqual(w.current, self.file)
+            self.assertFalse(w.p.isPlaying())
+            self.assertEqual(w.p.position(), position)
+            popup = w.main_menu()
+            self.assertTrue(any(a.isChecked() and a.text() == name
+                                for m in popup.findChildren(QMenu) for a in m.actions()))
+
     def test_library(self):
         paths = videos(self.folder)
         self.assertEqual(paths, [self.file, self.second])

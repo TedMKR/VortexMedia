@@ -1,3 +1,4 @@
+from localization import tr
 from PySide6.QtCore import QEvent, QObject, QRectF, Qt
 from PySide6.QtGui import QIcon, QPainter, QPainterPath, QPixmap, QRegion
 from PySide6.QtSvg import QSvgRenderer
@@ -95,10 +96,10 @@ class PlayerDialog(RoundedWindow, QDialog):
         layout.addLayout(buttons)
         buttons.addStretch()
         if confirm:
-            restart = Button("С начала")
+            restart = Button(tr("С начала"))
             restart.clicked.connect(self.reject)
             buttons.addWidget(restart)
-        accept = Button("Продолжить" if confirm else "ОК")
+        accept = Button(tr("Продолжить") if confirm else tr("ОК"))
         accept.setObjectName("primary")
         accept.setDefault(True)
         accept.clicked.connect(self.accept)
@@ -106,7 +107,7 @@ class PlayerDialog(RoundedWindow, QDialog):
 
     @classmethod
     def resume(cls, parent, position):
-        dialog = cls(parent, "VortexMedia", f"Продолжить просмотр с {position}?", confirm=True)
+        dialog = cls(parent, "VortexMedia", tr("Продолжить просмотр с {position}?").format(position=position), confirm=True)
         result = dialog.exec()
         dialog.deleteLater()
         return result == QDialog.Accepted

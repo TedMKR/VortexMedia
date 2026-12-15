@@ -5,9 +5,10 @@ from pathlib import Path
 import sys
 
 os.environ.setdefault("QT_MEDIA_BACKEND", "ffmpeg")
+from localization import LANGUAGES, language, set_language, tr
 from PySide6.QtCore import (
-    QEvent, QLibraryInfo, QPropertyAnimation, QSettings, QSize, QStandardPaths,
-    Qt, QTimer, QTranslator, QUrl, Slot,
+    QEvent, QPropertyAnimation, QSettings, QSize, QStandardPaths,
+    Qt, QTimer, QUrl, Slot,
 )
 from PySide6.QtGui import QIcon, QShortcut
 from PySide6.QtMultimedia import QMediaPlayer, QVideoFrame
@@ -19,7 +20,7 @@ from PySide6.QtWidgets import (
 from controls import SeekBar, ShortcutPanel, Timeline
 from branding import APP_ICON, WORDMARK
 from design import STYLE, Button, KeyboardFocus, PlayerDialog, PopupMenu, icon, pix
-from media import Engine, VIDEO, LISTS, SUBS, OPEN_FILTER, local, open_queue, cues, clock
+from media import Engine, VIDEO, LISTS, SUBS, open_filter, local, open_queue, cues, clock
 from mini import MiniWindow
 from tracks import TrackMenu, TrackReader
 from video import VideoItem
@@ -29,10 +30,11 @@ NORMAL_MINIMUM = QSize(650, 380)
 
 
 def button(row, text, action, glyph=None, primary=False):
-    b = Button("" if glyph else text)
+    b = Button("" if glyph else tr(text))
+    b.source_label = text
     b.setMouseTracking(True)
-    b.setToolTip(text)
-    b.setAccessibleName(text)
+    b.setToolTip(tr(text))
+    b.setAccessibleName(tr(text))
     b.setCursor(Qt.PointingHandCursor)
     if glyph:
         b.setIcon(icon(glyph))
@@ -57,6 +59,7 @@ class Player(QWidget):
         self.resize(1050, 630)
         self.setAcceptDrops(True)
         self.settings = QSettings("VortexMedia", "Player")
+        set_language(self.settings.value("language", "ru"))
         self.files, self.external = [], []
         self.external_path = None
         self.track_reader = TrackReader(self)
@@ -94,9 +97,9 @@ class Player(QWidget):
         logo.setPixmap(wordmark)
         layout.addWidget(logo, alignment=Qt.AlignCenter)
         layout.addSpacing(26)
-        hint = QLabel("Перетащите сюда видео или плейлист")
-        hint.setObjectName("hint")
-        layout.addWidget(hint, alignment=Qt.AlignCenter)
+        self.hint = QLabel()
+        self.hint.setObjectName("hint")
+        layout.addWidget(self.hint, alignment=Qt.AlignCenter)
         actions = QHBoxLayout()
         actions.setSpacing(12)
         actions.addStretch()
@@ -106,7 +109,7 @@ class Player(QWidget):
         layout.addSpacing(22)
         layout.addLayout(actions)
         layout.addStretch(1)
-        help_btn = button(layout, "F1   ·   Горячие клавиши", self.help)
+        help_btn = button(layout, "Горячие клавиши", self.help)
         help_btn.setObjectName("help")
         layout.setAlignment(help_btn, Qt.AlignCenter)
         self.caption = QLabel(self)
@@ -117,6 +120,7 @@ class Player(QWidget):
         self.caption.setObjectName("caption")
         self.caption.hide()
         self.controls()
+        self.refresh_labels()
         self.guide = ShortcutPanel(self)
         sink = self.video.videoSink()
         sink.videoFrameChanged.connect(self.clear_frame_caption)
@@ -132,6 +136,30 @@ class Player(QWidget):
             widget.installEventFilter(self)
             if isinstance(widget, (Button, QSlider)):
                 widget.installEventFilter(self.keyboard_focus)
+
+    def refresh_labels(self):
+        self.hint.setText(tr("Перетащите сюда видео или плейлист"))
+        self.volume.setAccessibleName(tr("Громкость"))
+        self.timeline.setAccessibleName(tr("Перемотка"))
+        for control in self.findChildren(Button):
+            if not hasattr(control, "source_label"):
+                continue
+            label = tr(control.source_label)
+            if control.objectName() == "help":
+                label = "F1   ·   " + label
+            control.setAccessibleName(label)
+            control.setToolTip(label)
+            if control.text():
+                control.setText(label)
+
+    def change_language(self, code):
+        if code == language():
+            return
+        self.settings.setValue("language", code)
+        self.settings.sync()
+        set_language(code)
+        self.refresh_labels()
+        self.guide.refresh_labels()
 
     def controls(self):
         self.bar = QFrame(self)
@@ -150,7 +178,6 @@ class Player(QWidget):
         row.setSpacing(8)
         self.sound = button(row, "Звук (M)", self.mute, "sound")
         self.volume = Timeline(Qt.Horizontal)
-        self.volume.setAccessibleName("Громкость")
         self.volume.setRange(0, 100)
         # Balance the four buttons on the right to center the transport controls.
         self.volume.setFixedWidth(3 * self.sound.width() + 2 * row.spacing())
@@ -412,7 +439,7 @@ class Player(QWidget):
         else:
             self.tools.removeWidget(self.timeline)
             self.time_row.insertWidget(1, self.timeline)
-        label = "Обычный режим (Ctrl+M)" if self.mini else "На весь экран (F)"
+        label = tr("Обычный режим (Ctrl+M)") if self.mini else tr("На весь экран (F)")
         self.screen_button.setToolTip(label)
         self.screen_button.setAccessibleName(label)
         self.screen_button.setIcon(icon("restore" if self.mini else "full"))
@@ -477,12 +504,12 @@ class Player(QWidget):
         try:
             os.startfile(uri)
         except OSError as exc:
-            self.warn(f"Не удалось открыть настройки Windows.\n{exc}")
+            self.warn(tr("Не удалось открыть настройки Windows.") + f"\n{exc}")
 
     def main_menu(self):
         menu = PopupMenu(self)
-        menu.heading("Воспроизведение")
-        rates = PopupMenu(menu, f"Скорость\t{self.p.playbackRate():g}×   ›")
+        menu.heading(tr("Воспроизведение"))
+        rates = PopupMenu(menu, tr("Скорость") + f"\t{self.p.playbackRate():g}×   ›")
         menu.addMenu(rates)
         for rate in RATES:
             action = rates.addAction(f"{rate:g}×")
@@ -490,18 +517,25 @@ class Player(QWidget):
             action.setChecked(rate == self.p.playbackRate())
             action.triggered.connect(lambda _, r=rate: self.p.setPlaybackRate(r))
         self.video.quality_menu(menu)
-        mini = menu.addAction("Мини-плеер\tCtrl+M", self.toggle_mini)
+        mini = menu.addAction(tr("Мини-плеер") + "\tCtrl+M", self.toggle_mini)
         mini.setEnabled(bool(self.current))
-        pin = menu.addAction("Поверх всех окон\tCtrl+T", self.pin)
+        pin = menu.addAction(tr("Поверх всех окон") + "\tCtrl+T", self.pin)
         pin.setCheckable(True)
         pin.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
-        menu.heading("Плеер")
-        menu.addAction("Открыть файл\tCtrl+O", self.choose)
-        menu.addAction("Плейлист\tP", self.queue)
-        menu.addAction("Горячие клавиши\tF1", self.help)
+        menu.heading(tr("Плеер"))
+        languages = PopupMenu(menu, tr("Язык интерфейса") + "\t" + LANGUAGES[language()] + "   ›")
+        menu.addMenu(languages)
+        for code, name in LANGUAGES.items():
+            option = languages.addAction(name)
+            option.setCheckable(True)
+            option.setChecked(code == language())
+            option.triggered.connect(lambda _, value=code: self.change_language(value))
+        menu.addAction(tr("Открыть файл") + "\tCtrl+O", self.choose)
+        menu.addAction(tr("Плейлист") + "\tP", self.queue)
+        menu.addAction(tr("Горячие клавиши") + "\tF1", self.help)
         if sys.platform == "win32":
-            menu.addAction("Приложения по умолчанию Windows…", self.default_apps)
-        menu.addAction("Закрыть\tCtrl+Q", self.close)
+            menu.addAction(tr("Приложения по умолчанию Windows…"), self.default_apps)
+        menu.addAction(tr("Закрыть") + "\tCtrl+Q", self.close)
         return menu
 
     def context_menu(self, point):
@@ -526,7 +560,7 @@ class Player(QWidget):
         self.home.hide()
         self.repaint()
         try:
-            name = QFileDialog.getOpenFileName(self, "Открыть", "", OPEN_FILTER)[0]
+            name = QFileDialog.getOpenFileName(self, tr("Открыть"), "", open_filter())[0]
             if name:
                 self.open_path(name)
         finally:
@@ -577,7 +611,7 @@ class Player(QWidget):
             self.caption.hide()
             self.home.show()
             self.setWindowTitle("VortexMedia")
-            self.warn("Не удалось открыть видео. Проверьте доступ, кодек и целостность файла.\n"+msg)
+            self.warn(tr("Не удалось открыть видео. Проверьте доступ, кодек и целостность файла.") + "\n"+msg)
 
     def key(self):
         return "positions/"+hashlib.sha256(os.fsencode(self.current)).hexdigest()
@@ -616,7 +650,7 @@ class Player(QWidget):
         self.setWindowTitle(self.current.name + " — VortexMedia")
         self.wake()
         if not self.current.is_file():
-            return self.failed("Файл недоступен")
+            return self.failed(tr("Файл недоступен"))
         self.track_reader.load(self.current)
         self.engine.load(self.current, resume)
 
@@ -625,7 +659,7 @@ class Player(QWidget):
             return
         if status == QMediaPlayer.LoadedMedia:
             if not self.p.hasVideo():
-                return self.failed("Нет поддерживаемой видеодорожки")
+                return self.failed(tr("Нет поддерживаемой видеодорожки"))
         elif status == QMediaPlayer.EndOfMedia:
             self.settings.remove(self.key())
             if self.index+1 < len(self.files):
@@ -649,21 +683,21 @@ class Player(QWidget):
     def track_menu(self):
         menu = TrackMenu(self, self.track_reader)
         self.p.sourceChanged.connect(menu.close)
-        menu.section("Озвучка", self.p.audioTracks(), self.p.activeAudioTrack(),
+        menu.section(tr("Озвучка"), self.p.audioTracks(), self.p.activeAudioTrack(),
                      self.p.setActiveAudioTrack, audio=True)
         active = self.pending_subtitle if self.track_timer.isActive() else self.p.activeSubtitleTrack()
-        menu.section("Субтитры", self.p.subtitleTracks(), active, self.subtitle, audio=False)
+        menu.section(tr("Субтитры"), self.p.subtitleTracks(), active, self.subtitle, audio=False)
         menu.refresh()
         if self.external_path:
             path = self.external_path
             action = menu.addAction("", lambda: self.load_sub(path))
             action.setCheckable(True)
             action.setChecked(bool(self.external))
-            menu.label(action, path.name, "Внешние")
-        off = menu.addAction("Отключить субтитры", lambda: self.subtitle(-1))
+            menu.label(action, path.name, tr("Внешние"))
+        off = menu.addAction(tr("Отключить субтитры"), lambda: self.subtitle(-1))
         off.setCheckable(True)
         off.setChecked(not self.external and active < 0)
-        menu.addAction("Загрузить субтитры…", self.load_sub)
+        menu.addAction(tr("Загрузить субтитры…"), self.load_sub)
         return menu
 
     def tracks(self):
@@ -705,14 +739,14 @@ class Player(QWidget):
 
     def load_sub(self, path=None):
         if not path:
-            path = QFileDialog.getOpenFileName(self, "Субтитры", "", "Текст (*.srt *.ass *.ssa)")[0]
+            path = QFileDialog.getOpenFileName(self, tr("Субтитры"), "", tr("Текст") + " (*.srt *.ass *.ssa)")[0]
         if path:
             try:
                 data = cues(local(path))
                 if not data:
-                    raise ValueError("Нет текста")
+                    raise ValueError(tr("Нет текста"))
             except Exception as exc:
-                return self.warn("Ошибка субтитров: "+str(exc))
+                return self.warn(tr("Ошибка субтитров") + ": "+str(exc))
             self.subtitle(-1)
             self.external_path = local(path)
             self.external = data
@@ -757,9 +791,6 @@ class Player(QWidget):
 def main():
     app = QApplication(sys.argv[:1])
     app.setApplicationName("VortexMedia")
-    translator = QTranslator(app)
-    if translator.load("qtbase_ru", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
-        app.installTranslator(translator)
     app.setStyleSheet(STYLE)
     folder = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
     folder.mkdir(parents=True, exist_ok=True)

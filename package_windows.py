@@ -33,7 +33,7 @@ with open("build/video_types.nsh", "w") as out:
 qt = stage / "PySide6"
 modules = {"Core", "Gui", "Widgets", "Multimedia", "MultimediaWidgets", "Network", "Svg", "OpenGL"}
 keep = {f"Qt{x}.pyd" for x in modules} | {f"Qt6{x}.dll" for x in modules}
-keep.update(["translations/qtbase_ru.qm", "pyside6.abi3.dll", "opengl32sw.dll", "plugins/platforms/qwindows.dll",
+keep.update(["translations/qtbase_ru.qm", "translations/qtbase_zh_CN.qm", "pyside6.abi3.dll", "opengl32sw.dll", "plugins/platforms/qwindows.dll",
              "plugins/multimedia/ffmpegmediaplugin.dll", "plugins/styles/qmodernwindowsstyle.dll"])
 for path in qt.rglob("*"):
     if path.is_dir() or path.relative_to(qt).as_posix() in keep:
@@ -47,7 +47,7 @@ for path in qt.rglob("*"):
 for d in sorted(qt.rglob("*"), reverse=True):
     if d.is_dir() and not any(d.iterdir()):
         d.rmdir()
-for file in ("branding.py", "controls.py", "design.py", "media.py", "mini.py", "palette.py",
+for file in ("branding.py", "controls.py", "design.py", "localization.py", "media.py", "mini.py", "palette.py",
              "player.py", "playlist.py", "tracks.py", "video.py", "README.md", "LICENSE"):
     shutil.copy(file, stage)
 for license in ("LGPL-2.1", "LGPL-3", "GPL-3"):

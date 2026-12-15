@@ -4,6 +4,7 @@ import os
 import tempfile
 
 import pysubs2
+from localization import tr
 from PySide6.QtCore import QObject, QUrl
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 
@@ -16,15 +17,22 @@ def file_filter(label, extensions):
     return label + " (" + " ".join("*" + ext for ext in extensions) + ")"
 
 
-VIDEO_FILTER = file_filter("Видео", VIDEO)
-PLAYLIST_FILTER = file_filter("Плейлисты", LISTS)
-OPEN_FILTER = ";;".join((file_filter("Видео и плейлисты", VIDEO + LISTS),
-                         VIDEO_FILTER, PLAYLIST_FILTER, "Все файлы (*)"))
+def video_filter():
+    return file_filter(tr("Видео"), VIDEO)
+
+
+def playlist_filter():
+    return file_filter(tr("Плейлисты"), LISTS)
+
+
+def open_filter():
+    return ";;".join((file_filter(tr("Видео и плейлисты"), VIDEO + LISTS),
+                      video_filter(), playlist_filter(), tr("Все файлы") + " (*)"))
 
 
 def local(path):
     if str(path).startswith(("//", "\\\\")) or "://" in str(path):
-        raise ValueError("Поддерживаются только локальные файлы")
+        raise ValueError(tr("Поддерживаются только локальные файлы"))
     return Path(path).absolute()
 
 
@@ -43,7 +51,7 @@ def read_list(path):
             continue
         if Path(line).suffix.lower() in VIDEO:
             if "://" in line or line.startswith(("//", "\\\\")):
-                raise ValueError("Сетевые адреса в плейлисте не поддерживаются")
+                raise ValueError(tr("Сетевые адреса в плейлисте не поддерживаются"))
             result.append(local(path.parent / line))
     return result
 
@@ -54,7 +62,7 @@ def open_queue(names):
     files = []
     for path in paths:
         if not path.is_file():
-            raise ValueError(f"Файл недоступен — {path.name}")
+            raise ValueError(tr("Файл недоступен") + f" — {path.name}")
         ext = path.suffix.lower()
         if ext in LISTS:
             files.extend(read_list(path))
@@ -64,9 +72,9 @@ def open_queue(names):
                 return siblings, siblings.index(path)
             files.append(path)
         else:
-            raise ValueError(f"Формат не поддерживается — {path.name}")
+            raise ValueError(tr("Формат не поддерживается") + f" — {path.name}")
     if not files:
-        raise ValueError("Список видео пуст")
+        raise ValueError(tr("Список видео пуст"))
     return files, 0
 
 

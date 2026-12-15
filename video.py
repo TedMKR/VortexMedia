@@ -1,4 +1,5 @@
 """Video presentation. Resolution limits apply only to the displayed picture."""
+from localization import tr
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
@@ -23,8 +24,8 @@ class VideoItem(QGraphicsVideoItem):
         self.update()
 
     def quality_menu(self, menu):
-        label = f"{self.limit}p" if self.limit else "Исходное"
-        quality = PopupMenu(menu, f"Качество видео\t{label}   ›")
+        label = f"{self.limit}p" if self.limit else tr("Исходное")
+        quality = PopupMenu(menu, tr("Качество видео") + f"\t{label}   ›")
         menu.addMenu(quality)
         height = round(self.nativeSize().height())
         quality.menuAction().setEnabled(height > 0)
@@ -33,7 +34,7 @@ class VideoItem(QGraphicsVideoItem):
         for limit in (0, *QUALITY_HEIGHTS):
             if limit and limit >= height:
                 continue
-            title = f"{limit}p" if limit else "Исходное"
+            title = f"{limit}p" if limit else tr("Исходное")
             if not limit and height:
                 title += f"  ·  {height}p"
             action = quality.addAction(title)

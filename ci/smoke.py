@@ -14,6 +14,9 @@ def run(clip, root):
     app = QApplication([])
     app.setStyleSheet(player.STYLE)
     window = player.Player()
+    expected = {"ru": "Меню", "en": "Menu", "zh_CN": "菜单"}[sys.argv[3]]
+    if window.menu_button.toolTip() != expected:
+        raise RuntimeError("Installed player did not use the selected language")
     window.settings = QSettings(str(clip.with_suffix(".ini")), QSettings.IniFormat)
     window.settings.clear()
     window.show()
@@ -25,7 +28,7 @@ def run(clip, root):
                 and window.track_reader.details and window.track_reader.details[0]
                 and window.p.position() > 100):
             menu = window.track_menu()
-            if not any("кбит/с" in action.text() for action in menu.actions()):
+            if not any(player.tr("кбит/с") in action.text() for action in menu.actions()):
                 print("Missing audio bitrate in installed track menu")
                 app.exit(1)
                 return

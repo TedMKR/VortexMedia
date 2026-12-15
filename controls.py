@@ -1,4 +1,5 @@
 """Playback controls shared by the main and compact views."""
+from localization import tr
 from PySide6.QtCore import Qt, QTimer, QSize
 from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QSlider, QStyle
 
@@ -39,7 +40,6 @@ class SeekBar(Timeline):
         super().__init__(Qt.Horizontal)
         self.engine = engine
         self.elapsed = elapsed
-        self.setAccessibleName("Перемотка")
         self.setTracking(False)
         self.preview = QTimer(self, singleShot=True, interval=55)
         self.preview.timeout.connect(self.seek_preview)
@@ -87,33 +87,40 @@ class ShortcutPanel(QFrame):
     def __init__(self, parent):
         super().__init__(parent)
         self.setObjectName("shortcuts")
-        self.setAccessibleName("Горячие клавиши")
         grid = QGridLayout(self)
         grid.setContentsMargins(20, 12, 20, 18)
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(8)
-        title = QLabel(self.accessibleName())
+        self.title = title = QLabel()
         title.setObjectName("menuHeading")
         grid.addWidget(title, 0, 0, 1, 3)
-        close = Button()
+        self.close_button = close = Button()
         close.setObjectName("tool")
         close.setIcon(icon("close"))
         close.setFixedSize(32, 32)
         close.setIconSize(QSize(18, 18))
-        close.setAccessibleName("Закрыть справку")
         close.setCursor(Qt.PointingHandCursor)
         close.clicked.connect(parent.help)
         grid.addWidget(close, 0, 3, Qt.AlignRight)
         for row, entries in enumerate(self.ROWS, 1):
-            for col, text in enumerate(entries):
-                label = QLabel(text)
+            for col in range(len(entries)):
+                label = QLabel()
                 if col % 2 == 0:
                     label.setObjectName("key")
                     label.setAlignment(Qt.AlignCenter)
                 grid.addWidget(label, row, col)
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(3, 1)
+        self.refresh_labels()
         self.hide()
+
+    def refresh_labels(self):
+        self.setAccessibleName(tr("Горячие клавиши"))
+        self.title.setText(self.accessibleName())
+        self.close_button.setAccessibleName(tr("Закрыть справку"))
+        for row, entries in enumerate(self.ROWS, 1):
+            for col, text in enumerate(entries):
+                self.layout().itemAtPosition(row, col).widget().setText(tr(text))
 
     def place(self):
         player = self.parentWidget()

@@ -1,11 +1,12 @@
 from pathlib import Path
 
+from localization import tr
 from PySide6.QtCore import Qt, QRect, QEvent, Signal, QSize
 from PySide6.QtGui import QShortcut
 from PySide6.QtWidgets import (QFrame, QLabel, QListWidget, QListWidgetItem, QVBoxLayout,
     QHBoxLayout, QFileDialog, QAbstractItemView, QStyledItemDelegate)
 from design import Button, KeyboardFocus, PlayerDialog, icon
-from media import VIDEO_FILTER, PLAYLIST_FILTER, videos, local, save_list
+from media import video_filter, playlist_filter, videos, local, save_list
 
 
 class TrackDelegate(QStyledItemDelegate):
@@ -77,14 +78,14 @@ class Editor(QFrame):
     def __init__(self, parent, files, index):
         super().__init__(parent)
         self.setObjectName("playlistPanel")
-        self.setAccessibleName("Плейлист")
+        self.setAccessibleName(tr("Плейлист"))
         self.keyboard_focus = KeyboardFocus(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 8, 12, 12)
         layout.setSpacing(8)
         header = QHBoxLayout()
         header.setSpacing(0)
-        title = QLabel("Плейлист")
+        title = QLabel(tr("Плейлист"))
         title.setObjectName("menuHeading")
         header.addWidget(title)
         self.counter = QLabel()
@@ -96,8 +97,8 @@ class Editor(QFrame):
         self.dismiss.setIcon(icon("close"))
         self.dismiss.setIconSize(QSize(18, 18))
         self.dismiss.setFixedSize(32, 32)
-        self.dismiss.setToolTip("Закрыть плейлист (Esc)")
-        self.dismiss.setAccessibleName("Закрыть плейлист")
+        self.dismiss.setToolTip(tr("Закрыть плейлист (Esc)"))
+        self.dismiss.setAccessibleName(tr("Закрыть плейлист"))
         self.dismiss.clicked.connect(self.dismissed)
         header.addWidget(self.dismiss)
         layout.addLayout(header)
@@ -105,7 +106,7 @@ class Editor(QFrame):
         self.list = PlaylistView()
         self.list.itemActivated.connect(self.accept)
         layout.addWidget(self.list, 1)
-        self.empty = QLabel("Добавьте видео или папку", self.list.viewport())
+        self.empty = QLabel(tr("Добавьте видео или папку"), self.list.viewport())
         self.empty.setObjectName("hint")
         self.empty.setAlignment(Qt.AlignCenter)
         self.empty.setAttribute(Qt.WA_TransparentForMouseEvents)
@@ -114,8 +115,8 @@ class Editor(QFrame):
         row.setSpacing(8)
         layout.addLayout(row)
         for label, action in [
-            ("+ Файлы", self.files), ("+ Папка", self.folder), ("Сохранить", self.save),
-            ("Очистить список", self.list.clear), ("Воспроизвести", self.accept),
+            (tr("+ Файлы"), self.files), (tr("+ Папка"), self.folder), (tr("Сохранить"), self.save),
+            (tr("Очистить список"), self.list.clear), (tr("Воспроизвести"), self.accept),
         ]:
             btn = Button(label)
             btn.clicked.connect(action)
@@ -196,28 +197,28 @@ class Editor(QFrame):
         return str(Path(item.data(Qt.UserRole)).parent) if item else ""
 
     def files(self):
-        names = QFileDialog.getOpenFileNames(self, "Добавить видео", self.directory(), VIDEO_FILTER)[0]
+        names = QFileDialog.getOpenFileNames(self, tr("Добавить видео"), self.directory(), video_filter())[0]
         try:
             self.add([local(n) for n in names])
         except ValueError as exc:
-            PlayerDialog.warning(self, "Видео", str(exc))
+            PlayerDialog.warning(self, tr("Видео"), str(exc))
 
     def folder(self):
-        directory = QFileDialog.getExistingDirectory(self, "Добавить папку", self.directory())
+        directory = QFileDialog.getExistingDirectory(self, tr("Добавить папку"), self.directory())
         if not directory:
             return
         try:
             paths = videos(directory)
             if not paths:
-                raise ValueError("В этой папке нет поддерживаемых видео")
+                raise ValueError(tr("В этой папке нет поддерживаемых видео"))
             self.add(paths)
         except (OSError, ValueError) as exc:
-            PlayerDialog.warning(self, "Папка", str(exc))
+            PlayerDialog.warning(self, tr("Папка"), str(exc))
 
     def save(self):
-        name = QFileDialog.getSaveFileName(self, "Сохранить", "Видео.m3u8", PLAYLIST_FILTER)[0]
+        name = QFileDialog.getSaveFileName(self, tr("Сохранить"), tr("Видео") + ".m3u8", playlist_filter())[0]
         if name:
             try:
                 save_list(Path(name), self.paths())
             except OSError as exc:
-                PlayerDialog.warning(self, "Плейлист", str(exc))
+                PlayerDialog.warning(self, tr("Плейлист"), str(exc))
