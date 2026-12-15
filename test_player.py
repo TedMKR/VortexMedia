@@ -271,6 +271,17 @@ class Playback(unittest.TestCase):
         self.assertIsNone(w.track_reader.details)
         self.assertIsNone(w.external_path)
 
+    def test_long_track_name(self):
+        self.w.resize(650, 380)
+        menu = self.w.track_menu()
+        action = menu.addAction("")
+        title = "1. " + "Длинное название " * 20 + "· Русский"
+        menu.label(action, title, "Dolby Digital 5.1 · 384 кбит/с")
+        self.assertIn("…", action.text())
+        self.assertTrue(action.text().endswith("384 кбит/с"))
+        self.assertIn(title, action.toolTip())
+        self.assertLess(menu.sizeHint().width(), self.w.width())
+
     def test_missing_track_fields(self):
         from PySide6.QtMultimedia import QMediaMetaData as Key
         from tracks import track_label

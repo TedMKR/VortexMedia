@@ -117,9 +117,12 @@ class TrackMenu(PopupMenu):
 
     def label(self, action, name, details):
         # Reserve space for the checkmark, padding and the right-hand column.
+        self.ensurePolished()
         metrics = self.fontMetrics()
-        width = max(140, min(320, self.parent().bar.width() - 340))
-        short = metrics.elidedText(name, Qt.ElideMiddle, width)
+        width = max(250, min(320, self.parent().width() - 370))
+        short = name
+        if metrics.horizontalAdvance(name) > width:
+            short = metrics.elidedText(name, Qt.ElideMiddle, width)
         text = short + ("\t" + details if details else "")
         action.setText(text.replace("&", "&&"))
         if short != name:
