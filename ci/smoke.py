@@ -22,7 +22,13 @@ def run(clip, root):
 
     def check():
         if (window.p.hasAudio() and window.video.videoSink().videoFrame().isValid()
+                and window.track_reader.details and window.track_reader.details[0]
                 and window.p.position() > 100):
+            menu = window.track_menu()
+            if not any("кбит/с" in action.text() for action in menu.actions()):
+                print("Missing audio bitrate in installed track menu")
+                app.exit(1)
+                return
             print(f"Video and audio streams detected after {monotonic()-start:.2f}s")
             app.exit(0)
         elif monotonic() - start > 12:

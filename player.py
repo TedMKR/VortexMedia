@@ -7,13 +7,14 @@ import sys
 os.environ.setdefault("QT_MEDIA_BACKEND", "ffmpeg")
 from PySide6.QtCore import QUrl, Qt, QEvent, Slot, QTimer, QSettings, QPropertyAnimation, QSize, QStandardPaths, QTranslator, QLibraryInfo
 from PySide6.QtGui import QIcon, QShortcut
-from PySide6.QtMultimedia import QMediaPlayer, QMediaMetaData, QVideoFrame
+from PySide6.QtMultimedia import QMediaPlayer, QVideoFrame
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (
     QApplication, QWidget, QGraphicsView, QGraphicsScene, QGraphicsOpacityEffect,
     QVBoxLayout, QHBoxLayout, QLabel, QFrame, QSlider, QStyle,
     QMessageBox, QFileDialog,
 )
+from tracks import TrackReader, TrackMenu
 from branding import APP_ICON, WORDMARK
 from design import STYLE, Button, KeyboardFocus, PopupMenu, icon, pix
 from media import Engine, VIDEO, LISTS, SUBS, OPEN_FILTER, local, open_queue, cues, clock
@@ -85,6 +86,8 @@ class Player(QWidget):
         self.setAcceptDrops(True)
         self.settings = QSettings("VortexMedia", "Player")
         self.files, self.external = [], []
+        self.external_path = None
+        self.track_reader = TrackReader(self)
         self.index = -1
         self.wheel_delta = 0
         self.arrow = None
@@ -525,6 +528,7 @@ class Player(QWidget):
         self.index = i
         self.current = self.files[i]
         self.external = []
+        self.external_path = None
         self.resume = 0 if auto else self.settings.value(self.key(), 0, type=int)
         if self.resume:
             self.p.pause()
@@ -536,6 +540,7 @@ class Player(QWidget):
         self.wake()
         if not self.current.is_file():
             return self.failed("Файл недоступен")
+        self.track_reader.load(self.current)
         self.engine.load(self.current)
 
     def status(self, status):
@@ -567,24 +572,22 @@ class Player(QWidget):
         event.accept()
 
     def track_menu(self):
-        menu = PopupMenu(self)
-        for label, tracks, active, setter in [
-            ("Озвучка", self.p.audioTracks(), self.p.activeAudioTrack(), self.p.setActiveAudioTrack),
-            ("Субтитры", self.p.subtitleTracks(), self.p.activeSubtitleTrack(), self.subtitle),
-        ]:
-            menu.heading(label)
-            if not tracks:
-                menu.addAction("Нет встроенных дорожек").setEnabled(False)
-            for i, data in enumerate(tracks):
-                name = (data.stringValue(QMediaMetaData.Title) or
-                        data.stringValue(QMediaMetaData.Language) or "Дорожка")
-                a = menu.addAction(f"{i+1}. {name}")
-                a.setCheckable(True)
-                a.setChecked(i == active)
-                a.triggered.connect(lambda _, n=i, fn=setter: fn(n))
+        menu = TrackMenu(self, self.track_reader)
+        self.p.sourceChanged.connect(menu.close)
+        menu.section("Озвучка", self.p.audioTracks(), self.p.activeAudioTrack(),
+                     self.p.setActiveAudioTrack, audio=True)
+        active = self.pending_subtitle if self.track_timer.isActive() else self.p.activeSubtitleTrack()
+        menu.section("Субтитры", self.p.subtitleTracks(), active, self.subtitle, audio=False)
+        menu.refresh()
+        if self.external_path:
+            path = self.external_path
+            action = menu.addAction("", lambda: self.load_sub(path))
+            action.setCheckable(True)
+            action.setChecked(bool(self.external))
+            menu.label(action, path.name, "Внешние")
         off = menu.addAction("Отключить субтитры", lambda: self.subtitle(-1))
         off.setCheckable(True)
-        off.setChecked(not self.external and self.p.activeSubtitleTrack() < 0)
+        off.setChecked(not self.external and active < 0)
         menu.addAction("Загрузить SRT, ASS, SSA…", self.load_sub)
         return menu
 
@@ -635,6 +638,7 @@ class Player(QWidget):
             except Exception as exc:
                 return self.warn("Ошибка субтитров: "+str(exc))
             self.subtitle(-1)
+            self.external_path = local(path)
             self.external = data
             self.tick(self.p.position())
 

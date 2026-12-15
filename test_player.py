@@ -233,6 +233,68 @@ class Playback(unittest.TestCase):
         QTest.keyClick(w.timeline, Qt.Key_Right)
         self.assertEqual(w.current, self.second)
 
+    def test_track_information(self):
+        from PySide6.QtCore import QEventLoop, QTimer
+        folder = self.folder / "Tracks"
+        folder.mkdir()
+        clip = folder / "Переводы.mkv"
+        subprocess.run([
+            "ffmpeg", "-loglevel", "error", "-i", str(self.file),
+            "-map", "0:v", "-map", "0:a", "-map", "0:s", "-map", "0:s",
+            "-c", "copy", "-c:a", "ac3", "-ac", "2", "-b:a:0", "128k", "-b:a:1", "192k",
+            "-metadata:s:a:0", "title=Студия & Ко", "-metadata:s:a:0", "language=rus",
+            "-metadata:s:a:1", "title=Stereo", "-metadata:s:a:1", "language=eng",
+            "-metadata:s:s:0", "title=Full", "-metadata:s:s:0", "language=rus",
+            "-metadata:s:s:1", "title=SDH", "-metadata:s:s:1", "language=eng",
+            str(clip)], check=True)
+        w = self.w
+        w.open_path(clip)
+        self.wait(lambda: w.p.position() > 100)
+        w.p.pause()
+        menu = w.track_menu()
+        if w.track_reader.details is None:
+            loop = QEventLoop()
+            w.track_reader.changed.connect(loop.quit)
+            QTimer.singleShot(4000, loop.quit)
+            loop.exec()
+        labels = {a.text(): a for a in menu.actions()}
+        self.assertIn("1. Студия && Ко · Русский\tDolby Digital 2.0 · 128 кбит/с", labels)
+        second = labels["2. Stereo · Английский\tDolby Digital 2.0 · 192 кбит/с"]
+        self.assertIn("1. Full · Русский\tSubRip", labels)
+        sub = labels["2. SDH · Английский\tSubRip"]
+        self.assertLess(menu.sizeHint().width(), w.bar.width())
+        second.trigger()
+        self.assertEqual(w.p.activeAudioTrack(), 1)
+        sub.trigger()
+        self.wait(lambda: w.p.activeSubtitleTrack() == 1)
+        w.open_path(self.second)
+        self.assertIsNone(w.track_reader.details)
+        self.assertIsNone(w.external_path)
+
+    def test_missing_track_fields(self):
+        from PySide6.QtMultimedia import QMediaMetaData as Key
+        from tracks import track_label
+        data = Key()
+        self.assertEqual(track_label(data, None, False), ("Дорожка", ""))
+        data.insert(Key.Title, "Перевод\tс\nпробелами")
+        data.insert(Key.AudioBitRate, 0)
+        self.assertEqual(track_label(data, None, True), ("Перевод с пробелами", ""))
+        data.insert(Key.AudioBitRate, 127950)
+        self.assertEqual(track_label(data, None, True)[1], "128 кбит/с")
+
+    def test_matroska_bitrate_tag(self):
+        from PySide6.QtMultimedia import QMediaMetaData
+        from tracks import read_tracks, track_label
+        folder = self.folder / "AAC"
+        folder.mkdir()
+        clip = folder / "tagged.mkv"
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(self.file),
+                        "-map", "0:a:0", "-c", "copy", "-metadata:s:a:0", "BPS=69800",
+                        str(clip)], check=True)
+        audio, _ = read_tracks(clip)
+        details = track_label(QMediaMetaData(), audio[0], True)[1]
+        self.assertIn("70 кбит/с", details)
+
     def test_track_menu_and_subtitles(self):
         from PySide6.QtWidgets import QLabel
         w = self.w
@@ -257,8 +319,13 @@ class Playback(unittest.TestCase):
         self.assertTrue(w.caption.isVisible())
         self.assertEqual(sink.videoFrame().subtitleText(), "")
         self.assertEqual(w.caption.text(), "Тест")
+        menu = w.track_menu()
+        external = next(a for a in menu.actions() if a.text() == "test.srt\tВнешние")
+        self.assertTrue(external.isChecked())
         w.subtitle(-1)
         self.assertFalse(w.caption.isVisible())
+        external.trigger()
+        self.assertEqual(w.caption.text(), "Тест")
 
     def test_toolbar(self):
         w = self.w
