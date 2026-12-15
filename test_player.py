@@ -230,8 +230,130 @@ class Playback(unittest.TestCase):
             self.assertGreater((w.p.position()-before)*direction, 3000)
             self.assertFalse(w.seek_timer.isActive())
             self.assertEqual(w.current, self.file)
-        QTest.keyClick(w.timeline, Qt.Key_Right)
+        QTest.keyClick(w.timeline, Qt.Key_Right, Qt.ControlModifier)
         self.assertEqual(w.current, self.second)
+
+    def test_seek_and_scrub(self):
+        from PySide6.QtCore import QPoint
+        w = self.w
+        folder = self.folder / "Seek"
+        folder.mkdir()
+        video = folder / "long.mp4"
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i",
+                        "testsrc2=size=320x180:rate=20", "-t", "30", "-c:v", "libx264",
+                        "-preset", "ultrafast", "-g", "20", str(video)], check=True)
+        w.open_path(video)
+        self.wait(lambda: w.p.position() > 100)
+        w.p.pause()
+        w.engine.seek(1000)
+        QTest.keyClick(w, Qt.Key_Right)
+        self.assertAlmostEqual(w.p.position(), 6000, delta=100)
+        QTest.keyClick(w, Qt.Key_Left)
+        self.assertAlmostEqual(w.p.position(), 1000, delta=100)
+        QTest.keyPress(w, Qt.Key_Right)
+        QTest.qWait(650)
+        QTest.keyRelease(w, Qt.Key_Right)
+        self.assertGreater(w.p.position(), 10500)
+        self.assertFalse(w.seek_timer.isActive())
+        self.assertEqual(w.current, video)
+        slider = w.timeline
+        sink = w.video.videoSink()
+        for playing in (False, True):
+            if playing:
+                w.p.play()
+            QTest.mousePress(slider, Qt.LeftButton, pos=QPoint(slider.width()//4, 10))
+            self.wait(lambda: abs(sink.videoFrame().startTime()/1000 - 7500) < 500)
+            self.assertFalse(w.p.isPlaying())
+            self.assertTrue(slider.isSliderDown())
+            QTest.mouseMove(slider, QPoint(slider.width()//2, 10))
+            self.wait(lambda: abs(sink.videoFrame().startTime()/1000 - 15000) < 500)
+            QTest.mouseRelease(slider, Qt.LeftButton, pos=QPoint(slider.width()//2, 10))
+            self.assertEqual(w.p.isPlaying(), playing)
+            self.assertAlmostEqual(w.p.position(), 15000, delta=250)
+
+    def test_mini_and_guide(self):
+        w = self.w
+        w.resize(680, 390)
+        w.open_path(self.file)
+        self.wait(lambda: w.p.position() > 100)
+        w.p.pause()
+        QTest.keyClick(w, Qt.Key_M, Qt.ControlModifier)
+        self.assertTrue(w.mini)
+        self.assertTrue(w.windowFlags() & Qt.WindowStaysOnTopHint)
+        self.assertLess(w.width(), 500)
+        self.assertTrue(w.play.isVisible() and w.timeline.isVisible())
+        self.assertLess(w.bar.height(), 70)
+        self.assertTrue(w.volume.isHidden())
+        w.screen_button.click()
+        self.assertFalse(w.mini)
+        self.assertFalse(w.windowFlags() & Qt.WindowStaysOnTopHint)
+        self.assertEqual(w.width(), 680)
+        self.assertTrue(w.volume.isVisible())
+        self.assertFalse(w.p.isPlaying())
+        QTest.keyClick(w, Qt.Key_F1)
+        self.assertTrue(w.guide.isVisible())
+        self.assertTrue(w.rect().contains(w.guide.geometry()))
+        self.assertTrue(w.bar.isHidden() or not w.bar.geometry().intersects(w.guide.geometry()))
+        QTest.keyClick(w, Qt.Key_Escape)
+        self.assertTrue(w.guide.isHidden())
+        self.assertTrue(w.bar.isVisible())
+        w.pin()
+        w.toggle_mini()
+        w.escape()
+        self.assertTrue(w.windowFlags() & Qt.WindowStaysOnTopHint)
+
+    def test_video_clicks_and_context_menu(self):
+        w = self.w
+        w.open_path(self.file)
+        self.wait(lambda: w.p.position() > 100)
+        view = w.view.viewport()
+        QTest.mouseClick(view, Qt.LeftButton)
+        self.wait(lambda: not w.p.isPlaying())
+        QTest.mouseClick(w.sound, Qt.LeftButton)
+        self.assertFalse(w.click_timer.isActive())
+        QTest.mouseClick(view, Qt.LeftButton)
+        self.wait(w.p.isPlaying)
+        QTest.mouseDClick(view, Qt.LeftButton)
+        self.assertTrue(w.isFullScreen())
+        self.assertFalse(w.click_timer.isActive())
+        w.escape()
+        w.p.pause()
+        for widget in (view, w.bar, w.timeline, w.play):
+            QTest.mouseClick(widget, Qt.RightButton)
+            popup = QApplication.activePopupWidget()
+            self.assertIsNotNone(popup)
+            self.assertTrue(any(a.text().endswith("Ctrl+O") for a in popup.actions()))
+            popup.close()
+            QTest.qWait(20)
+            self.assertFalse(w.p.isPlaying())
+
+    def test_display_quality(self):
+        from PySide6.QtWidgets import QMenu
+        folder = self.folder / "Quality"
+        folder.mkdir()
+        video = folder / "hd.mp4"
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i",
+                        "testsrc2=size=1280x720:rate=10", "-t", "3", "-c:v", "libx264",
+                        "-preset", "ultrafast", str(video)], check=True)
+        w = self.w
+        w.open_path(video)
+        self.wait(lambda: w.p.position() > 100 and w.video.nativeSize().height() == 720)
+        w.p.pause()
+        QTest.qWait(100)
+        menu = w.main_menu()
+        quality = next(m for m in menu.findChildren(QMenu) if "Качество" in m.title())
+        native, full_hd, hd, low = quality.actions()
+        self.assertTrue(native.isChecked())
+        self.assertFalse(full_hd.isEnabled() or hd.isEnabled())
+        original = w.view.grab().toImage()
+        low.trigger()
+        self.assertEqual(w.video.limit, 480)
+        reduced = w.view.grab().toImage()
+        self.assertNotEqual(original, reduced)
+        self.assertEqual(w.video.videoSink().videoFrame().height(), 720)
+        native.trigger()
+        self.assertEqual(w.video.limit, 0)
+        self.assertEqual(w.view.grab().toImage(), original)
 
     def test_track_information(self):
         from PySide6.QtCore import QEventLoop, QTimer
@@ -377,7 +499,7 @@ class Playback(unittest.TestCase):
         self.assertEqual(w.files, [avi, webm])
         self.assertEqual(w.current, webm)
         self.wait(lambda: w.video.videoSink().videoFrame().width() == 352)
-        QTest.keyClick(w, Qt.Key_Left)
+        QTest.keyClick(w, Qt.Key_Left, Qt.ControlModifier)
         self.assertEqual(w.current, avi)
         self.wait(lambda: w.video.videoSink().videoFrame().width() == 320)
 
@@ -404,7 +526,7 @@ class Playback(unittest.TestCase):
         self.assertTrue(w.isFullScreen())
         QTest.keyClick(w, Qt.Key_Escape)
         self.assertFalse(w.isFullScreen())
-        QTest.keyClick(w, Qt.Key_Left)
+        QTest.keyClick(w, Qt.Key_Left, Qt.ControlModifier)
         self.wait(lambda: w.current == self.second and w.p.position()>100)
         with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes) as ask:
             w.step(1)

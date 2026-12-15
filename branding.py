@@ -1,5 +1,7 @@
 """Scalable VortexMedia artwork for the player and Explorer."""
 
+import palette as c
+
 
 def svg(width, height, body):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}">{body}</svg>'
@@ -18,28 +20,15 @@ def gradient(start, middle, end):
 # Rounded, downward-pointing triangle and inset play symbol on a 256 x 232 grid.
 TRIANGLE = """M20 0H236A20 20 0 0 1 253.43 29.8L145.43 221.8
               A20 20 0 0 1 110.57 221.8L2.57 29.8A20 20 0 0 1 20 0Z"""
-PLAY = """M98.5 54.5A5 5 0 0 1 105.9 50.1L165 82.1A5 5 0 0 1 165 90.9
-          L105.9 123A5 5 0 0 1 98.5 118.6Z"""
-# The app tile uses a slightly larger cutout for legibility at taskbar sizes.
 TILE_PLAY = """M96 57A5 5 0 0 1 103.4 52.6L167 87.6A5 5 0 0 1 167 96.4
                L103.4 131.4A5 5 0 0 1 96 127Z"""
-LIGHT = gradient("#7027de", "#3476d8", "#10a8d8")
-DARK = gradient("#8b59f5", "#519df1", "#23c7ed")
+# The transparent play cutout reveals the colour of the circular badge.
+BADGE = gradient(*c.BRAND) + f"""
+<circle cx="128" cy="128" r="128" fill="url(#brand)"/>
+<path transform="translate(54 73) scale(.574 .555)" fill="{c.WHITE}"
+      fill-rule="evenodd" d="{TRIANGLE} {TILE_PLAY}"/>"""
+APP_ICON = svg(256, 256, BADGE)
 
-
-def mark(fill, play=None, inset=PLAY):
-    # A cutout lets the gradient tile or dark player surface show through.
-    if play is None:
-        return f'<path fill="{fill}" fill-rule="evenodd" d="{TRIANGLE} {inset}"/>'
-    return f'<path fill="{fill}" d="{TRIANGLE}"/><path fill="{play}" d="{inset}"/>'
-
-
-APP_ICON = svg(256, 256, gradient("#682cdd", "#3a5ec3", "#098eb0") + """
-<rect width="256" height="256" rx="62" fill="url(#brand)"/>
-<g transform="translate(54 70) scale(.574 .555)">""" + mark("white", inset=TILE_PLAY) + "</g>")
-
-VIDEO_ICON = svg(256, 256, LIGHT + '<g transform="translate(0 12)">' +
-                 mark("url(#brand)", "white") + "</g>")
 
 # Outlined lettering keeps the two weights and spacing independent of system fonts.
 LETTERS = """
@@ -79,11 +68,6 @@ LETTERS = """
 </g>"""
 
 
-WORDMARK = svg(1107, 222, DARK +
-               '<g transform="scale(.957)">' + mark("url(#brand)") + '</g>' +
+WORDMARK = svg(1107, 222, '<g transform="scale(.867)">' + BADGE + '</g>' +
                '<g transform="translate(-440 -247)">' +
-               LETTERS.format(vortex="white", media="#a7b1ff") + '</g>')
-
-LIGHT_WORDMARK = svg(1118, 232, LIGHT + mark("url(#brand)", "white") +
-                     '<g transform="translate(-432 -239)">' +
-                     LETTERS.format(vortex="#15112b", media="#6b5fa4") + '</g>')
+               LETTERS.format(vortex=c.WHITE, media=c.HEADING) + '</g>')

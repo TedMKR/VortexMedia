@@ -5,31 +5,27 @@ from pathlib import Path
 import sys
 
 os.environ.setdefault("QT_MEDIA_BACKEND", "ffmpeg")
-from PySide6.QtCore import QUrl, Qt, QEvent, Slot, QTimer, QSettings, QPropertyAnimation, QSize, QStandardPaths, QTranslator, QLibraryInfo
+from PySide6.QtCore import (
+    QEvent, QLibraryInfo, QPropertyAnimation, QSettings, QSize, QStandardPaths,
+    Qt, QTimer, QTranslator, QUrl, Slot,
+)
 from PySide6.QtGui import QIcon, QShortcut
 from PySide6.QtMultimedia import QMediaPlayer, QVideoFrame
-from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (
     QApplication, QWidget, QGraphicsView, QGraphicsScene, QGraphicsOpacityEffect,
-    QVBoxLayout, QHBoxLayout, QLabel, QFrame, QSlider, QStyle,
+    QVBoxLayout, QHBoxLayout, QLabel, QFrame, QSlider,
     QMessageBox, QFileDialog,
 )
-from tracks import TrackReader, TrackMenu
+from controls import SeekBar, ShortcutPanel, Timeline
 from branding import APP_ICON, WORDMARK
 from design import STYLE, Button, KeyboardFocus, PopupMenu, icon, pix
 from media import Engine, VIDEO, LISTS, SUBS, OPEN_FILTER, local, open_queue, cues, clock
+from tracks import TrackMenu, TrackReader
+from video import VideoItem
 
 RATES = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3)
-HELP = """Ctrl+O    Открыть файл
-P    Плейлист     T    Дорожки
-← / →    Нажать — сменить видео, удерживать — перемотать
-J / L    Назад / вперёд на 10 секунд
-Пробел    Пауза / воспроизведение
-[ / ]    Скорость     0    Обычная скорость
-↑ / ↓, + / − или колесо    Громкость     M    Без звука
-Ctrl+T    Поверх всех окон
-F    На весь экран     Esc    Выйти из режима
-F1    Справка     Ctrl+Q    Закрыть"""
+NORMAL_MINIMUM = QSize(650, 380)
+MINI_MINIMUM = QSize(360, 204)
 
 
 def button(row, text, action, glyph=None, primary=False):
@@ -50,38 +46,14 @@ def button(row, text, action, glyph=None, primary=False):
     return b
 
 
-class Timeline(QSlider):
-    def initStyleOption(self, option):
-        super().initStyleOption(option)
-        option.state &= ~QStyle.State_HasFocus
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.LeftButton:
-            self.setSliderDown(True)
-            self.mouseMoveEvent(event)
-        else:
-            super().mousePressEvent(event)
-
-    def mouseMoveEvent(self, event):
-        if self.isSliderDown():
-            ratio = (event.position().x() - 6) / max(1, self.width()-12)
-            self.setSliderPosition(round(self.maximum() * max(0, min(1, ratio))))
-        else:
-            super().mouseMoveEvent(event)
-
-    def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton:
-            self.setSliderDown(False)
-        else:
-            super().mouseReleaseEvent(event)
-
-
 class Player(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("VortexMedia")
         self.setWindowIcon(QIcon(pix(APP_ICON, 256)))
-        self.setMinimumSize(650, 380)
+        self.mini = False
+        self.maximized = False
+        self.setMinimumSize(NORMAL_MINIMUM)
         self.resize(1050, 630)
         self.setAcceptDrops(True)
         self.settings = QSettings("VortexMedia", "Player")
@@ -91,19 +63,19 @@ class Player(QWidget):
         self.index = -1
         self.wheel_delta = 0
         self.arrow = None
-        self.seeking = False
         self.seek_timer = QTimer(self)
         self.seek_timer.timeout.connect(self.hold_seek)
+        self.click_timer = QTimer(self, singleShot=True, interval=QApplication.doubleClickInterval())
+        self.click_timer.timeout.connect(self.toggle)
         self.editor = None
         self.current = None
         self.resume = 0
         self.track_timer = QTimer(self, singleShot=True, interval=180)
         self.track_timer.timeout.connect(self.apply_subtitle)
         self.scene = QGraphicsScene(self)
-        self.video = QGraphicsVideoItem()
+        self.video = VideoItem()
         self.scene.addItem(self.video)
         self.view = QGraphicsView(self.scene, self)
-        self.view.setStyleSheet("border:0;background:black")
         self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.view.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.view.setFocusPolicy(Qt.NoFocus)
@@ -142,9 +114,11 @@ class Player(QWidget):
         self.caption.setTextFormat(Qt.PlainText)
         self.caption.setAlignment(Qt.AlignCenter)
         self.caption.setWordWrap(True)
-        self.caption.setStyleSheet("background:rgba(0,0,0,165);font-size:21px;padding:5px")
+        self.caption.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.caption.setObjectName("caption")
         self.caption.hide()
         self.controls()
+        self.guide = ShortcutPanel(self)
         sink = self.video.videoSink()
         sink.videoFrameChanged.connect(self.clear_frame_caption)
         sink.subtitleTextChanged.connect(self.update_caption)
@@ -166,17 +140,13 @@ class Player(QWidget):
         self.bar.setMouseTracking(True)
         layout = QVBoxLayout(self.bar)
         layout.setContentsMargins(16, 7, 16, 10)
-        timeline = QHBoxLayout()
-        layout.addLayout(timeline)
+        self.time_row = QHBoxLayout()
+        layout.addLayout(self.time_row)
         self.elapsed, self.total = QLabel("00:00"), QLabel("00:00")
-        self.timeline = Timeline(Qt.Horizontal)
-        self.timeline.setAccessibleName("Перемотка")
-        self.timeline.setTracking(False)
-        self.timeline.sliderMoved.connect(lambda v: self.elapsed.setText(clock(v)))
-        self.timeline.valueChanged.connect(self.engine.seek)
+        self.timeline = SeekBar(self.engine, self.elapsed)
         for w in (self.elapsed, self.timeline, self.total):
-            timeline.addWidget(w)
-        row = QHBoxLayout()
+            self.time_row.addWidget(w)
+        self.tools = row = QHBoxLayout()
         layout.addLayout(row)
         row.setSpacing(8)
         self.sound = button(row, "Звук (M)", self.mute, "sound")
@@ -189,14 +159,14 @@ class Player(QWidget):
         self.volume.setValue(80)
         row.addWidget(self.volume)
         row.addStretch()
-        button(row, "Предыдущее (←)", lambda: self.step(-1), "prev")
+        self.previous = button(row, "Предыдущее (Ctrl+←)", lambda: self.step(-1), "prev")
         self.play = button(row, "Пауза / Старт (Пробел)", self.toggle, "play", True)
-        button(row, "Следующее (→)", lambda: self.step(1), "next")
+        self.following = button(row, "Следующее (Ctrl+→)", lambda: self.step(1), "next")
         row.addStretch()
         self.track_button = button(row, "Озвучка и субтитры (T)", self.tracks, "tracks")
         self.playlist_button = button(row, "Плейлист (P)", self.queue, "list")
         self.playlist_button.setCheckable(True)
-        button(row, "На весь экран (F)", self.full, "full")
+        self.screen_button = button(row, "На весь экран (F)", self.screen_action, "full")
         self.menu_button = button(row, "Меню", self.menu, "more")
         self.effect = QGraphicsOpacityEffect(self.bar)
         self.effect.setOpacity(1)
@@ -229,13 +199,15 @@ class Player(QWidget):
 
     def wake(self):
         self.view.viewport().unsetCursor()
+        if self.guide.isVisible() and self.bar.isHidden():
+            return
         if self.current:
             if self.bar.isHidden():
                 self.bar.show()
                 self.place_caption()
             if self.fade.endValue() != 1:
                 self.animate(1)
-            if self.editor is None:
+            if self.editor is None and self.guide.isHidden():
                 self.timer.start()
 
     def adjust_volume(self, steps):
@@ -246,22 +218,21 @@ class Player(QWidget):
     def cancel_arrow(self):
         self.seek_timer.stop()
         self.arrow = None
-        self.seeking = False
 
     def hold_seek(self):
-        if not self.seeking:
-            self.seeking = True
-            self.seek_timer.setInterval(250)
+        self.seek_timer.setInterval(160)
         self.wake()
         # Keep a held key inside this video, including near the end.
-        limit = max(0, self.p.duration() - 500)
+        limit = max(self.p.position(), self.p.duration() - 500)
         target = self.p.position() + self.arrow * 5000
         self.engine.seek(min(target, limit))
 
     def arrow_key(self, event):
         key = event.key()
         pressed = event.type() == QEvent.KeyPress
-        if key in (Qt.Key_Up, Qt.Key_Down):
+        if pressed and event.modifiers() not in (Qt.NoModifier, Qt.ControlModifier):
+            return False
+        if key in (Qt.Key_Up, Qt.Key_Down) and event.modifiers() == Qt.NoModifier:
             if pressed:
                 self.adjust_volume(1 if key == Qt.Key_Up else -1)
             return True
@@ -271,14 +242,15 @@ class Player(QWidget):
             return True
         direction = 1 if key == Qt.Key_Right else -1
         if pressed:
-            self.arrow = direction
-            self.seeking = False
-            self.seek_timer.start(350)
-        elif self.arrow == direction:
-            tap = not self.seeking
             self.cancel_arrow()
-            if tap:
+            if event.modifiers() & Qt.ControlModifier:
                 self.step(direction)
+            else:
+                self.arrow = direction
+                self.hold_seek()
+                self.seek_timer.start(350)
+        elif self.arrow == direction:
+            self.cancel_arrow()
         return True
 
     def eventFilter(self, obj, event):
@@ -288,11 +260,21 @@ class Player(QWidget):
                 self.wake()
             if obj is self and event.type() in (QEvent.WindowDeactivate, QEvent.WindowBlocked):
                 self.cancel_arrow()
-            if self.current and event.type() in (QEvent.KeyPress, QEvent.KeyRelease):
-                if (event.type() == QEvent.KeyRelease or event.modifiers() == Qt.NoModifier) and self.arrow_key(event):
+            if self.current and self.editor is None and event.type() in (QEvent.KeyPress, QEvent.KeyRelease):
+                if self.arrow_key(event):
                     return True
-            if event.type() == QEvent.MouseButtonPress and obj is self.view.viewport():
-                self.close_queue()
+            if event.type() == QEvent.MouseButtonPress:
+                if event.button() == Qt.RightButton:
+                    self.context_menu(event.globalPosition().toPoint())
+                    return True
+                if obj is self.view.viewport() and event.button() == Qt.LeftButton:
+                    if self.guide.isVisible():
+                        self.close_help()
+                    elif self.editor is not None:
+                        self.close_queue()
+                    elif self.current:
+                        self.click_timer.start()
+                    return True
             if event.type() == QEvent.Wheel and self.current and obj is self.view.viewport():
                 self.wake()
                 self.wheel_delta += event.angleDelta().y()
@@ -301,8 +283,11 @@ class Player(QWidget):
                 if steps:
                     self.adjust_volume(steps)
                 return True
-            if event.type() == QEvent.MouseButtonDblClick and obj is self.view.viewport():
+            if (event.type() == QEvent.MouseButtonDblClick and obj is self.view.viewport()
+                    and event.button() == Qt.LeftButton and self.current):
+                self.click_timer.stop()
                 self.full()
+                return True
         return False
 
     def resizeEvent(self, event):
@@ -311,7 +296,10 @@ class Player(QWidget):
         self.video.setSize(self.scene.sceneRect().size())
         self.home.setGeometry(self.rect())
         width = min(820, self.width() - 32)
-        self.bar.setGeometry((self.width()-width)//2, self.height()-118, width, 96)
+        height, margin = (58, 8) if self.mini else (96, 22)
+        self.bar.setGeometry((self.width()-width)//2, self.height()-height-margin, width, height)
+        if self.guide.isVisible():
+            self.guide.place()
         if self.editor is not None:
             self.editor.place()
         self.place_caption()
@@ -353,7 +341,7 @@ class Player(QWidget):
 
     def shortcuts(self):
         for key, fn in {
-            "Ctrl+T": self.pin,
+            "Ctrl+T": self.pin, "Ctrl+M": self.toggle_mini,
             "Ctrl+O": self.choose, "Ctrl+Q": self.close,
             "[": lambda: self.change_speed(-1), "]": lambda: self.change_speed(1),
             "0": lambda: self.p.setPlaybackRate(1),
@@ -367,10 +355,77 @@ class Player(QWidget):
         }.items():
             QShortcut(key, self, activated=fn)
 
+    def close_help(self):
+        if self.guide.isVisible():
+            self.guide.hide()
+            self.home.setVisible(self.current is None)
+            self.wake()
+
     def help(self):
-        QMessageBox.information(self, "Горячие клавиши", HELP)
+        if self.guide.isVisible():
+            return self.close_help()
+        if self.mini:
+            self.toggle_mini()
+        self.close_queue()
+        self.home.hide()
+        self.guide.place()
+        self.guide.show()
+        self.guide.raise_()
+        self.timer.stop()
+
+    def screen_action(self):
+        if self.mini:
+            self.toggle_mini()
+        else:
+            self.full()
+
+    def toggle_mini(self):
+        if not self.current:
+            return
+        self.close_queue()
+        self.close_help()
+        self.cancel_arrow()
+        self.click_timer.stop()
+        self.mini = not self.mini
+        self.layout_mini_controls()
+        if self.mini:
+            self.previous_geometry = self.saveGeometry()
+            self.was_pinned = bool(self.windowFlags() & Qt.WindowStaysOnTopHint)
+            area = self.screen().availableGeometry()
+            self.showNormal()
+            self.setMinimumSize(MINI_MINIMUM)
+            self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+            self.resize(448, 252)
+            self.move(area.right() - self.width() - 24, area.bottom() - self.height() - 64)
+        else:
+            self.setWindowFlag(Qt.WindowStaysOnTopHint, self.was_pinned)
+            self.setMinimumSize(NORMAL_MINIMUM)
+            self.restoreGeometry(self.previous_geometry)
+        self.show()
+        self.wake()
+
+    def layout_mini_controls(self):
+        for control in (self.elapsed, self.total, self.volume, self.previous, self.following,
+                        self.track_button, self.playlist_button):
+            control.setVisible(not self.mini)
+        # Keep the same seek bar (and keyboard focus) in both layouts.
+        if self.mini:
+            self.time_row.removeWidget(self.timeline)
+            self.tools.insertWidget(self.tools.indexOf(self.play) + 1, self.timeline, 1)
+        else:
+            self.tools.removeWidget(self.timeline)
+            self.time_row.insertWidget(1, self.timeline)
+        label = "Обычный режим (Ctrl+M)" if self.mini else "На весь экран (F)"
+        self.screen_button.setToolTip(label)
+        self.screen_button.setAccessibleName(label)
+        self.screen_button.setIcon(icon("restore" if self.mini else "full"))
 
     def full(self):
+        self.close_help()
+        if self.mini:
+            self.toggle_mini()
+            if self.isFullScreen():
+                return
         if self.isFullScreen():
             self.escape()
         else:
@@ -378,8 +433,12 @@ class Player(QWidget):
             self.showFullScreen()
 
     def escape(self):
-        if self.editor is not None:
+        if self.guide.isVisible():
+            self.close_help()
+        elif self.editor is not None:
             self.close_queue()
+        elif self.mini:
+            self.toggle_mini()
         elif self.isFullScreen():
             self.showMaximized() if self.maximized else self.showNormal()
 
@@ -400,6 +459,8 @@ class Player(QWidget):
             self.p.play()
 
     def pin(self):
+        if self.mini:
+            return
         enabled = bool(self.windowFlags() & Qt.WindowStaysOnTopHint)
         state = self.windowState()
         self.setWindowFlag(Qt.WindowStaysOnTopHint, not enabled)
@@ -424,18 +485,26 @@ class Player(QWidget):
     def main_menu(self):
         menu = PopupMenu(self)
         menu.heading("Воспроизведение")
-        rates = PopupMenu(menu, f"Скорость\t{self.p.playbackRate():g}×")
+        rates = PopupMenu(menu, f"Скорость\t{self.p.playbackRate():g}×   ›")
         menu.addMenu(rates)
         for rate in RATES:
             action = rates.addAction(f"{rate:g}×")
             action.setCheckable(True)
             action.setChecked(rate == self.p.playbackRate())
             action.triggered.connect(lambda _, r=rate: self.p.setPlaybackRate(r))
+        self.video.quality_menu(menu)
+        mini = menu.addAction("Мини-плеер\tCtrl+M", self.toggle_mini)
+        mini.setEnabled(bool(self.current))
+        mini.setCheckable(True)
+        mini.setChecked(self.mini)
         pin = menu.addAction("Поверх всех окон\tCtrl+T", self.pin)
         pin.setCheckable(True)
+        pin.setEnabled(not self.mini)
         pin.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
         menu.heading("Плеер")
         menu.addAction("Открыть файл\tCtrl+O", self.choose)
+        if self.mini:
+            menu.addAction("Озвучка и субтитры\tT", self.tracks)
         menu.addAction("Плейлист\tP", self.queue)
         menu.addAction("Горячие клавиши\tF1", self.help)
         if sys.platform == "win32":
@@ -443,10 +512,21 @@ class Player(QWidget):
         menu.addAction("Закрыть\tCtrl+Q", self.close)
         return menu
 
+    def context_menu(self, point):
+        self.click_timer.stop()
+        self.cancel_arrow()
+        self.close_queue()
+        popup = self.main_menu()
+        self.timer.stop()
+        popup.aboutToHide.connect(self.wake)
+        popup.aboutToHide.connect(popup.deleteLater)
+        popup.popup(point)
+
     def menu(self):
         self.show_popup(self.main_menu(), self.menu_button)
 
     def choose(self):
+        self.close_help()
         self.close_queue()
         self.home.hide()
         self.repaint()
@@ -492,9 +572,13 @@ class Player(QWidget):
 
     def failed(self, msg):
         if self.current:
+            if self.mini:
+                self.toggle_mini()
+            self.close_help()
             logging.error("%s: %s", self.current, msg)
             self.close_queue()
             self.cancel_arrow()
+            self.click_timer.stop()
             self.current = None
             self.p.stop()
             self.bar.hide()
@@ -517,9 +601,11 @@ class Player(QWidget):
             self.start((self.index+delta) % len(self.files))
 
     def start(self, i, auto=False):
+        self.close_help()
         if not auto:
             self.close_queue()
         self.cancel_arrow()
+        self.click_timer.stop()
         self.home.hide()
         self.caption.hide()
         self.caption.clear()
@@ -563,6 +649,7 @@ class Player(QWidget):
 
     def closeEvent(self, event):
         self.cancel_arrow()
+        self.click_timer.stop()
         self.track_timer.stop()
         self.remember()
         self.current = None
@@ -588,14 +675,15 @@ class Player(QWidget):
         off = menu.addAction("Отключить субтитры", lambda: self.subtitle(-1))
         off.setCheckable(True)
         off.setChecked(not self.external and active < 0)
-        menu.addAction("Загрузить SRT, ASS, SSA…", self.load_sub)
+        menu.addAction("Загрузить субтитры…", self.load_sub)
         return menu
 
     def tracks(self):
         if self.current:
-            self.show_popup(self.track_menu(), self.track_button)
+            self.show_popup(self.track_menu(), self.menu_button if self.mini else self.track_button)
 
     def show_popup(self, menu, trigger):
+        self.close_help()
         self.close_queue()
         self.cancel_arrow()
         size = menu.sizeHint()
@@ -644,11 +732,16 @@ class Player(QWidget):
 
     def queue(self):
         from playlist import Editor
+        self.close_help()
+        if self.mini:
+            self.toggle_mini()
         if self.editor is not None:
             self.close_queue()
             return
         self.cancel_arrow()
         self.editor = Editor(self, self.files, self.index)
+        for widget in [self.editor, *self.editor.findChildren(QWidget)]:
+            widget.installEventFilter(self)
         self.editor.accepted.connect(self.play_selection)
         self.editor.dismissed.connect(self.close_queue)
         self.home.hide()
