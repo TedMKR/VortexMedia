@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 os.environ.setdefault("QT_MEDIA_BACKEND", "ffmpeg")
-from PySide6.QtCore import Qt, QEvent, QTimer, QSettings, QPropertyAnimation, QSize, QStandardPaths
+from PySide6.QtCore import QUrl, Qt, QEvent, QTimer, QSettings, QPropertyAnimation, QSize, QStandardPaths
 from PySide6.QtGui import QIcon, QShortcut
 from PySide6.QtMultimedia import QMediaPlayer, QMediaMetaData
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
@@ -107,7 +107,6 @@ class Player(QWidget):
         self.p.mediaStatusChanged.connect(self.status)
         self.p.playingChanged.connect(self.playing)
         self.p.errorOccurred.connect(lambda _, msg: self.failed(msg))
-        self.video.videoSink().subtitleTextChanged.connect(lambda: self.tick(self.p.position()))
         self.shortcuts()
         QApplication.instance().installEventFilter(self)
 
@@ -389,6 +388,8 @@ class Player(QWidget):
         self.remember()
         self.current = None
         self.p.stop()
+        self.p.setSource(QUrl())
+        self.p.setVideoOutput(None)
         QApplication.instance().removeEventFilter(self)
         event.accept()
 
