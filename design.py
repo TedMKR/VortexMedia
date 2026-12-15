@@ -91,8 +91,9 @@ QMenu::item:disabled {color:#b7b9d8;}
 QLabel#menuHeading {color:#a7b1ff;font-size:15px;font-weight:600;padding:8px 12px 5px;background:transparent;}
 QLabel#playlistCount {color:#d7daff;background:rgba(167,177,255,30);border-radius:9px;padding:2px 7px;font-size:12px;}
 QListWidget#playlist {background:transparent;border:none;outline:none;}
-QListWidget#playlist QScrollBar:vertical {background:transparent;width:7px;margin:2px 0;}
-QListWidget#playlist QScrollBar::handle:vertical {background:#696486;min-height:24px;border-radius:3px;}
+/* Keep a 12px drag target around the 4px thumb. */
+QListWidget#playlist QScrollBar:vertical {background:transparent;width:12px;margin:2px 0;}
+QListWidget#playlist QScrollBar::handle:vertical {background:#696486;margin-left:8px;min-height:24px;border-radius:2px;}
 QListWidget#playlist QScrollBar::handle:vertical:hover {background:#a7b1ff;}
 QListWidget#playlist QScrollBar::add-line:vertical,QListWidget#playlist QScrollBar::sub-line:vertical {height:0;}
 QListWidget#playlist QScrollBar::add-page:vertical,QListWidget#playlist QScrollBar::sub-page:vertical {background:transparent;}

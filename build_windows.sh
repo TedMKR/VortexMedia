@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-export VERSION=0.1.10
+export VERSION=0.1.11
 mkdir -p build dist
 fetch() {
   local file="build/${1##*/}"
