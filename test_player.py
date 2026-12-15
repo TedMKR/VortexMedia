@@ -342,9 +342,10 @@ class Playback(unittest.TestCase):
         QTest.qWait(100)
         menu = w.main_menu()
         quality = next(m for m in menu.findChildren(QMenu) if "Качество" in m.title())
-        native, full_hd, hd, low = quality.actions()
+        self.assertEqual([a.text() for a in quality.actions()],
+                         ["Исходное  ·  720p", "480p", "360p", "240p", "144p"])
+        native, low = quality.actions()[:2]
         self.assertTrue(native.isChecked())
-        self.assertFalse(full_hd.isEnabled() or hd.isEnabled())
         original = w.view.grab().toImage()
         low.trigger()
         self.assertEqual(w.video.limit, 480)
@@ -354,6 +355,41 @@ class Playback(unittest.TestCase):
         native.trigger()
         self.assertEqual(w.video.limit, 0)
         self.assertEqual(w.view.grab().toImage(), original)
+
+    def test_quality_follows_source(self):
+        from PySide6.QtGui import QImage
+        from PySide6.QtMultimedia import QVideoFrame
+        from PySide6.QtWidgets import QMenu
+
+        video = self.w.video
+
+        def options():
+            menu = self.w.main_menu()
+            return next(m for m in menu.findChildren(QMenu) if "Качество" in m.title())
+
+        self.assertFalse(options().menuAction().isEnabled())
+        # Select the first lower preset before moving to the next source.
+        for height, lower, selected in [
+            (2160, [1440, 1080, 720, 480, 360, 240, 144], 0),
+            (720, [480, 360, 240, 144], 0),
+            (576, [480, 360, 240, 144], 480),
+            (480, [360, 240, 144], 0),
+            (144, [], 0),
+        ]:
+            with self.subTest(height=height):
+                frame = QImage(height * 16 // 9, height, QImage.Format_RGB32)
+                frame.fill(0)
+                video.videoSink().setVideoFrame(QVideoFrame(frame))
+                actions = options().actions()
+                self.assertEqual([a.text() for a in actions],
+                                 [f"Исходное  ·  {height}p"] + [f"{h}p" for h in lower])
+                self.assertTrue(all(a.isEnabled() for a in actions))
+                expected = f"{selected}p" if selected else actions[0].text()
+                self.assertEqual([a.text() for a in actions if a.isChecked()], [expected])
+                if lower:
+                    actions[1].trigger()
+                    self.assertEqual(video.limit, lower[0])
+                    self.assertTrue(options().actions()[1].isChecked())
 
     def test_track_information(self):
         from PySide6.QtCore import QEventLoop, QTimer

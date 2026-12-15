@@ -5,11 +5,18 @@ from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 
 from design import PopupMenu
 
+QUALITY_HEIGHTS = (4320, 2160, 1440, 1080, 720, 480, 360, 240, 144)
+
 
 class VideoItem(QGraphicsVideoItem):
     def __init__(self):
         super().__init__()
         self.limit = 0
+        self.nativeSizeChanged.connect(self.check_limit)
+
+    def check_limit(self, size):
+        if 0 < size.height() <= self.limit:
+            self.set_limit(0)
 
     def set_limit(self, height):
         self.limit = height
@@ -20,14 +27,18 @@ class VideoItem(QGraphicsVideoItem):
         quality = PopupMenu(menu, f"Качество видео\t{label}   ›")
         menu.addMenu(quality)
         height = round(self.nativeSize().height())
-        for limit in (0, 1080, 720, 480):
+        quality.menuAction().setEnabled(height > 0)
+        # Don't leave a stale list open when the playlist advances.
+        self.nativeSizeChanged.connect(menu.close)
+        for limit in (0, *QUALITY_HEIGHTS):
+            if limit and limit >= height:
+                continue
             title = f"{limit}p" if limit else "Исходное"
             if not limit and height:
                 title += f"  ·  {height}p"
             action = quality.addAction(title)
             action.setCheckable(True)
             action.setChecked(self.limit == limit)
-            action.setEnabled(not limit or not height or limit < height)
             action.triggered.connect(lambda _, h=limit: self.set_limit(h))
 
     def paint(self, painter, option, widget=None):
