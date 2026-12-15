@@ -61,6 +61,7 @@ QFileDialog QAbstractItemView,QFileDialog QComboBox,QFileDialog QLineEdit,
 QFileDialog QHeaderView::section {background:#211e39;color:#f7f6fc;}
 QMenu {padding:5px;border:1px solid #363152;}
 QListWidget {background:#0e0b1e;border:1px solid #363152;outline:none;}
+QListWidget::item {background:transparent;}
 QListWidget::item,QMenu::item {padding:9px 16px;}
 QMenu::item:selected,QListWidget::item:selected {background:#393878;}
 QPushButton {background:#262242;border:2px solid transparent;border-radius:10px;padding:8px 14px;}
@@ -78,7 +79,7 @@ QPushButton#help:hover {color:white;background:#1e1b38;}
 QPushButton:hover,QPushButton#tool:hover {background:#393665;}
 QPushButton[keyboardFocus="true"],QPushButton#tool[keyboardFocus="true"],
 QPushButton#primary[keyboardFocus="true"],QPushButton#help[keyboardFocus="true"] {background:#5551bd;color:white;}
-QListWidget:focus {border-color:#a7b1ff;}
+QListWidget:focus {border-color:#554f75;}
 QFrame#bar {background:rgba(14,11,30,226);border:1px solid #3a3658;border-radius:16px;}
 QSlider {min-height:18px;border:2px solid transparent;}
 QSlider::groove:horizontal {height:4px;background:#494660;border-radius:2px;}
