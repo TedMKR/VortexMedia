@@ -5,52 +5,45 @@ def svg(width, height, body):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}">{body}</svg>'
 
 
-def vortex(outer, middle, inner):
-    # Three concentric 270-degree arcs on a 248-unit grid.
+def gradient(start, middle, end):
     return f"""
-    <g fill="none" stroke-width="17.7" stroke-linecap="round">
-      <path stroke="{outer}" d="M124 9 A115 115 0 1 1 9 124"/>
-      <path stroke="{middle}" d="M166 51.25 A84 84 0 1 0 196.75 166"/>
-      <path stroke="{inner}" d="M78.1 150.5 A53 53 0 1 1 150.5 169.9"/>
-    </g>
-    <path fill="{inner}" d="M104 97 Q104 90.5 110.2 93.5 L157 120.4
-      Q162 124 157 127.6 L110.2 154.5 Q104 157.5 104 151Z"/>"""
-
-
-GRADIENT = """
 <defs>
   <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
-    <stop stop-color="#682cdd"/><stop offset=".52" stop-color="#3a5ec3"/>
-    <stop offset="1" stop-color="#098eb0"/>
+    <stop stop-color="{start}"/><stop offset=".5" stop-color="{middle}"/>
+    <stop offset="1" stop-color="{end}"/>
   </linearGradient>
 </defs>"""
 
-APP_ICON = svg(256, 256, GRADIENT + """
-<rect width="256" height="256" rx="62" fill="url(#brand)"/>
-<g transform="translate(52 52) scale(.613)">""" +
-               vortex("white", "white", "white") + "</g>")
 
-VIDEO_ICON = svg(256, 256, GRADIENT + """
-<path fill="url(#brand)" d="M53 4H155L233 82V226Q233 252 207 252H53
-                            Q27 252 27 226V30Q27 4 53 4Z"/>
-<path fill="#d9dcff" d="M155 4V60Q155 82 177 82H233Z"/>
-<g transform="translate(48 74) scale(.66)">""" +
-                 vortex("white", "white", "white") + "</g>")
+# Rounded, downward-pointing triangle and inset play symbol on a 256 x 232 grid.
+TRIANGLE = """M20 0H236A20 20 0 0 1 253.43 29.8L145.43 221.8
+              A20 20 0 0 1 110.57 221.8L2.57 29.8A20 20 0 0 1 20 0Z"""
+PLAY = """M98.5 54.5A5 5 0 0 1 105.9 50.1L165 82.1A5 5 0 0 1 165 90.9
+          L105.9 123A5 5 0 0 1 98.5 118.6Z"""
+# The app tile uses a slightly larger cutout for legibility at taskbar sizes.
+TILE_PLAY = """M96 57A5 5 0 0 1 103.4 52.6L167 87.6A5 5 0 0 1 167 96.4
+               L103.4 131.4A5 5 0 0 1 96 127Z"""
+LIGHT = gradient("#7027de", "#3476d8", "#10a8d8")
+DARK = gradient("#8b59f5", "#519df1", "#23c7ed")
+
+
+def mark(fill, play=None, inset=PLAY):
+    # A cutout lets the gradient tile or dark player surface show through.
+    if play is None:
+        return f'<path fill="{fill}" fill-rule="evenodd" d="{TRIANGLE} {inset}"/>'
+    return f'<path fill="{fill}" d="{TRIANGLE}"/><path fill="{play}" d="{inset}"/>'
+
+
+APP_ICON = svg(256, 256, gradient("#682cdd", "#3a5ec3", "#098eb0") + """
+<rect width="256" height="256" rx="62" fill="url(#brand)"/>
+<g transform="translate(54 70) scale(.574 .555)">""" + mark("white", inset=TILE_PLAY) + "</g>")
+
+VIDEO_ICON = svg(256, 256, LIGHT + '<g transform="translate(0 12)">' +
+                 mark("url(#brand)", "white") + "</g>")
 
 # Outlined lettering keeps the two weights and spacing independent of system fonts.
-WORDMARK = svg(1095, 248, """
-<defs>
-  <linearGradient id="outer" x1="0" y1="0" x2="1" y2="1">
-    <stop stop-color="#8067fa"/><stop offset="1" stop-color="#26ccec"/>
-  </linearGradient>
-  <linearGradient id="middle" x1="1" y1="1" x2="0" y2="0">
-    <stop stop-color="#7372f9"/><stop offset="1" stop-color="#32c3ef"/>
-  </linearGradient>
-  <linearGradient id="inner" x1="0" y1="1" x2="1" y2="0">
-    <stop stop-color="#697ef9"/><stop offset="1" stop-color="#37b6ef"/>
-  </linearGradient>
-</defs>""" + vortex("url(#outer)", "url(#middle)", "url(#inner)") + """
-<g fill="white" fill-rule="evenodd" transform="translate(-455 -220)">
+LETTERS = """
+<g fill="{vortex}" fill-rule="evenodd">
   <path d="M761 294H780L799 379H803L822 294H841L817 391H785Z"/>
   <path d="M877 320C855 320 841 335 841 356.5S855 393 877 393
            S913 378 913 356.5S899 320 877 320Z
@@ -67,7 +60,7 @@ WORDMARK = svg(1095, 248, """
   <path d="M1096 322H1117L1131 345H1134L1149 322H1169L1145 356L1170 391
            H1149L1134 368H1131L1116 391H1096L1120 356Z"/>
 </g>
-<g fill="#a7b1ff" fill-rule="evenodd" transform="translate(-455 -220)">
+<g fill="{media}" fill-rule="evenodd">
   <path d="M1180 391V294H1202L1227 383H1230L1255 294H1277V391H1266V302H1263
            L1238 391H1219L1194 302H1191V391Z"/>
   <path d="M1358 360H1303Q1305 383 1327 383Q1341 383 1347 369L1356 374
@@ -83,4 +76,14 @@ WORDMARK = svg(1095, 248, """
            H1550V391H1541Q1530 391 1530 381H1528Q1521 393 1505 393Q1481 393 1481 372
            Q1481 351 1508 351H1529V346Q1529 331 1513 331Q1498 331 1494 345Z
            M1529 360H1509Q1492 360 1492 372Q1492 383 1507 383Q1529 383 1529 360Z"/>
-</g>""")
+</g>"""
+
+
+WORDMARK = svg(1107, 222, DARK +
+               '<g transform="scale(.957)">' + mark("url(#brand)") + '</g>' +
+               '<g transform="translate(-440 -247)">' +
+               LETTERS.format(vortex="white", media="#a7b1ff") + '</g>')
+
+LIGHT_WORDMARK = svg(1118, 232, LIGHT + mark("url(#brand)", "white") +
+                     '<g transform="translate(-432 -239)">' +
+                     LETTERS.format(vortex="#15112b", media="#6b5fa4") + '</g>')

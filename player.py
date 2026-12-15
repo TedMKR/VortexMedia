@@ -114,7 +114,7 @@ class Player(QWidget):
         layout.addStretch(1)
         logo = QLabel()
         logo.setAccessibleName("VortexMedia")
-        wordmark = pix(WORDMARK, 848, 192)
+        wordmark = pix(WORDMARK, 848, 170)
         wordmark.setDevicePixelRatio(2)
         logo.setPixmap(wordmark)
         layout.addWidget(logo, alignment=Qt.AlignCenter)
