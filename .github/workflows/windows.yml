@@ -24,7 +24,7 @@ jobs:
       - name: Build Windows installer
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libopengl0 libpulse0 libxkbcommon0
+          sudo apt-get install -y gcc-mingw-w64-x86-64-win32 libegl1 libopengl0 libpulse0 libxkbcommon0
           python -m pip install -r requirements.txt
           ./build_windows.sh
           cd dist

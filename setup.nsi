@@ -6,6 +6,7 @@ InstallDir "$LOCALAPPDATA\Programs\VortexMedia"
 RequestExecutionLevel user
 SetCompressor zlib
 !include "x64.nsh"
+!include /CHARSET=UTF8 "windows/associations.nsh"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VortexMedia"
 Page instfiles
 UninstPage uninstConfirm
@@ -20,15 +21,17 @@ Section
   SetOutPath "$INSTDIR"
   File /r "${STAGE}/*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\VortexMedia.lnk" "$INSTDIR\pythonw.exe" '"$INSTDIR\player.py"' "$INSTDIR\VortexMedia.ico"
-  CreateShortcut "$DESKTOP\VortexMedia.lnk" "$INSTDIR\pythonw.exe" '"$INSTDIR\player.py"' "$INSTDIR\VortexMedia.ico"
+  CreateShortcut "$SMPROGRAMS\VortexMedia.lnk" "$INSTDIR\VortexMedia.exe"
+  CreateShortcut "$DESKTOP\VortexMedia.lnk" "$INSTDIR\VortexMedia.exe"
+  !insertmacro RegisterPlayer
   WriteRegStr HKCU "${KEY}" "DisplayName" "VortexMedia"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\VortexMedia.ico"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.1.4"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
 SectionEnd
 Section "Uninstall"
+  !insertmacro UnregisterPlayer
   Delete "$SMPROGRAMS\VortexMedia.lnk"
   Delete "$DESKTOP\VortexMedia.lnk"
   !include "build/uninstall.nsh"

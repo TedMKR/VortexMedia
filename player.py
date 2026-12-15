@@ -328,6 +328,16 @@ class Player(QWidget):
         current = min(range(len(RATES)), key=lambda i: abs(RATES[i] - self.p.playbackRate()))
         self.p.setPlaybackRate(RATES[max(0, min(len(RATES)-1, current+delta))])
 
+    def default_apps(self):
+        # Windows requires the user to confirm each default application.
+        uri = "ms-settings:defaultapps"
+        if sys.getwindowsversion().build >= 22621:
+            uri += "?registeredAppUser=VortexMedia"
+        try:
+            os.startfile(uri)
+        except OSError as exc:
+            self.warn(f"Не удалось открыть настройки Windows.\n{exc}")
+
     def menu(self):
         m = QMenu(self)
         rates = m.addMenu(f"Скорость     {self.p.playbackRate():g}×")
@@ -339,6 +349,8 @@ class Player(QWidget):
         pin = m.addAction("Поверх всех окон    Ctrl+T", self.pin)
         pin.setCheckable(True)
         pin.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
+        if sys.platform == "win32":
+            m.addAction("Приложения по умолчанию Windows…", self.default_apps)
         m.addSeparator()
         for title, fn in [("Открыть файл    Ctrl+O", self.choose),
                           ("Плейлист    P", self.queue), ("Горячие клавиши    F1", self.help),

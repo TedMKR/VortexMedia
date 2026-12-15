@@ -8,11 +8,28 @@ import subprocess
 stage = Path(os.environ["STAGE"])
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
-from design import LOGO, pix
+from media import VIDEO
+from windows.icons import build_icons
 
 app = QApplication([])
-if not pix(LOGO, 128).save(str(stage / "VortexMedia.ico")):
-    raise RuntimeError("ICO export failed")
+build_icons(stage)
+version = os.environ["VERSION"]
+subprocess.run([
+    "x86_64-w64-mingw32-windres", "-I", str(stage),
+    "-DVERSION_NUM=" + version.replace(".", ",") + ",0",
+    f'-DVERSION_STR={version}', "windows/launcher.rc", "build/launcher.o"
+], check=True)
+subprocess.run([
+    "x86_64-w64-mingw32-gcc", "-municode", "-mwindows", "-Os", "-s", "-Wall",
+    "windows/launcher.c", "build/launcher.o", stage / "python3.dll",
+    "-o", stage / "VortexMedia.exe"
+], check=True)
+# Use the player's actual extension list for both registration and removal.
+with open("build/video_types.nsh", "w") as out:
+    print("!macro VideoTypes action", file=out)
+    for extension in VIDEO:
+        print('  !insertmacro ${action} "' + extension + '"', file=out)
+    print("!macroend", file=out)
 qt = stage / "PySide6"
 modules = {"Core", "Gui", "Widgets", "Multimedia", "MultimediaWidgets", "Network", "Svg", "OpenGL"}
 keep = {f"Qt{x}.pyd" for x in modules} | {f"Qt6{x}.dll" for x in modules}

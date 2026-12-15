@@ -11,9 +11,12 @@ $links = @(
     (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'VortexMedia.lnk')
 )
 if ((Test-Path $root) -or (Test-Path $key)) { throw 'Existing installation' }
-$clip = Join-Path $env:RUNNER_TEMP 'Sample video.mp4'
+$clip = Join-Path $env:RUNNER_TEMP 'Видео с пробелами (01).mp4'
 ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=640x360:rate=30 -f lavfi -i sine -t 4 -c:v libx264 -c:a aac $clip
 if ($LASTEXITCODE) { throw 'Fixture generation failed' }
+
+python ci/explorer.py snapshot "$root" "$clip"
+if ($LASTEXITCODE) { throw 'Failed to snapshot file associations' }
 
 foreach ($pass in 1..2) {
     $proc = Start-Process $installer -ArgumentList '/S' -Wait -PassThru
@@ -22,16 +25,20 @@ foreach ($pass in 1..2) {
     foreach ($link in $links) {
         if (!(Test-Path $link)) { throw "Missing shortcut $link" }
         $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-        if ($shortcut.TargetPath -ne "$root\pythonw.exe" -or $shortcut.Arguments.Trim('"') -ne "$root\player.py") {
+        if ($shortcut.TargetPath -ne "$root\VortexMedia.exe" -or $shortcut.Arguments) {
             throw "Incorrect shortcut $link"
         }
     }
+    python ci/explorer.py installed "$root" "$clip"
+    if ($LASTEXITCODE) { throw "Explorer registration failed after install pass $pass" }
     & "$root\python.exe" -B ci/smoke.py $clip $root
     if ($LASTEXITCODE) { throw "Playback failed after install pass $pass" }
 }
 
 $proc = Start-Process "$root\Uninstall.exe" -ArgumentList '/S' -Wait -PassThru
 if ($proc.ExitCode) { throw 'Uninstall failed' }
-foreach ($item in ($links + @($key, "$root\player.py", "$root\pythonw.exe", "$root\Uninstall.exe"))) {
+foreach ($item in ($links + @($key, "$root\VortexMedia.exe", "$root\VortexVideo.ico", "$root\player.py", "$root\pythonw.exe", "$root\Uninstall.exe"))) {
     if (Test-Path $item) { throw "Left behind $item" }
 }
+python ci/explorer.py removed "$root" "$clip"
+if ($LASTEXITCODE) { throw 'File associations not cleaned up' }
