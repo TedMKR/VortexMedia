@@ -18,7 +18,7 @@ from media import videos, read_list, save_list, clock
 class Playback(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = QApplication([])
+        cls.app = QApplication.instance() or QApplication([])
         cls.app.setStyleSheet(STYLE)
         cls.tmp = tempfile.TemporaryDirectory()
         cls.folder = Path(cls.tmp.name)

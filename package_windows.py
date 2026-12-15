@@ -1,0 +1,52 @@
+"""Trim Qt to the imports used by the application and check PE dependencies."""
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+stage = Path(os.environ["STAGE"])
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import QApplication
+from design import LOGO, pix
+
+app = QApplication([])
+if not pix(LOGO, 128).save(str(stage / "VortexMedia.ico")):
+    raise RuntimeError("ICO export failed")
+qt = stage / "PySide6"
+modules = {"Core", "Gui", "Widgets", "Multimedia", "MultimediaWidgets", "Network", "Svg", "OpenGL"}
+keep = {f"Qt{x}.pyd" for x in modules} | {f"Qt6{x}.dll" for x in modules}
+keep.update(["pyside6.abi3.dll", "opengl32sw.dll", "plugins/platforms/qwindows.dll",
+             "plugins/multimedia/ffmpegmediaplugin.dll", "plugins/styles/qmodernwindowsstyle.dll"])
+for path in qt.rglob("*"):
+    if path.is_dir() or path.relative_to(qt).as_posix() in keep:
+        continue
+    if path.suffix == ".py" and (path.parent == qt or path.parent.name == "support"):
+        continue
+    if path.parent == qt and path.suffix == ".dll" and path.name.startswith(
+            ("msvcp", "vcruntime", "concrt", "av", "swscale", "swresample")):
+        continue
+    path.unlink()
+for d in sorted(qt.rglob("*"), reverse=True):
+    if d.is_dir() and not any(d.iterdir()):
+        d.rmdir()
+for file in ("player.py", "playlist.py", "design.py", "media.py", "README.md"):
+    shutil.copy(file, stage)
+for license in ("LGPL-2.1", "LGPL-3", "GPL-3"):
+    shutil.copy(Path("/usr/share/common-licenses")/license, stage)
+files = [p for p in stage.rglob("*") if p.is_file()]
+names = {p.name.lower() for p in files}
+for p in files:
+    if p.suffix not in (".pyd", ".dll", ".exe"):
+        continue
+    pe = subprocess.check_output(["objdump", "-p", p], text=True, errors="replace")
+    for dep in re.findall(r"DLL Name: (\S+)", pe.lower(), flags=re.I):
+        if dep.startswith(("qt6", "shiboken", "pyside", "python", "msvcp140", "vcruntime140",
+                           "avcodec", "avformat", "avutil", "swscale", "swresample")) and dep not in names:
+            raise RuntimeError(f"{p} needs {dep}")
+with open("build/uninstall.nsh", "w") as out:
+    for p in files:
+        print(r'Delete "$INSTDIR' + "\\" + str(p.relative_to(stage)).replace("/", "\\") + '"', file=out)
+    for p in sorted(stage.rglob("*"), reverse=True):
+        if p.is_dir():
+            print(r'RMDir "$INSTDIR' + "\\" + str(p.relative_to(stage)).replace("/", "\\") + '"', file=out)

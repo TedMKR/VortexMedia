@@ -12,7 +12,7 @@ from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (
     QApplication, QWidget, QGraphicsView, QGraphicsScene, QGraphicsOpacityEffect,
     QVBoxLayout, QHBoxLayout, QLabel, QFrame, QPushButton, QSlider, QMenu,
-    QMessageBox, QFileDialog, QListWidget, QDialog, QAbstractItemView,
+    QMessageBox, QFileDialog,
 )
 from design import STYLE, LOGO, icon, pix
 from media import Engine, VIDEO, LISTS, SUBS, local, videos, read_list, save_list, cues, clock
@@ -32,6 +32,7 @@ F1    Справка     Ctrl+Q    Закрыть"""
 
 def button(row, text, action, glyph=None, primary=False):
     b = QPushButton("" if glyph else text)
+    b.setMouseTracking(True)
     b.setToolTip(text)
     b.setAccessibleName(text)
     b.setCursor(Qt.PointingHandCursor)
@@ -45,6 +46,34 @@ def button(row, text, action, glyph=None, primary=False):
     b.clicked.connect(lambda: action())
     row.addWidget(b)
     return b
+
+
+class Timeline(QSlider):
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.setSliderDown(True)
+            self.mouseMoveEvent(event)
+        else:
+            super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self.isSliderDown():
+            ratio = (event.position().x() - 6) / max(1, self.width()-12)
+            self.setSliderPosition(round(self.maximum() * max(0, min(1, ratio))))
+        else:
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.setSliderDown(False)
+        else:
+            super().mouseReleaseEvent(event)
+
+    def event(self, event):
+        if event.type() == QEvent.ShortcutOverride and event.key() in (Qt.Key_Left, Qt.Key_Right):
+            event.ignore()
+            return False
+        return super().event(event)
 
 
 class Player(QWidget):
@@ -113,12 +142,13 @@ class Player(QWidget):
     def controls(self):
         self.bar = QFrame(self)
         self.bar.setObjectName("bar")
+        self.bar.setMouseTracking(True)
         layout = QVBoxLayout(self.bar)
         layout.setContentsMargins(16, 7, 16, 10)
         timeline = QHBoxLayout()
         layout.addLayout(timeline)
         self.elapsed, self.total = QLabel("00:00"), QLabel("00:00")
-        self.timeline = QSlider(Qt.Horizontal)
+        self.timeline = Timeline(Qt.Horizontal)
         self.timeline.setAccessibleName("Перемотка")
         self.timeline.setTracking(False)
         self.timeline.sliderMoved.connect(lambda v: self.elapsed.setText(clock(v)))
@@ -130,7 +160,7 @@ class Player(QWidget):
         button(row, "Открыть", self.menu, "folder")
         button(row, "Звук (M)", self.mute, "sound")
         self.sound = row.itemAt(1).widget()
-        self.volume = QSlider(Qt.Horizontal)
+        self.volume = Timeline(Qt.Horizontal)
         self.volume.setAccessibleName("Громкость")
         self.volume.setRange(0, 100)
         self.volume.setFixedWidth(78)
@@ -381,7 +411,7 @@ class Player(QWidget):
                 QTimer.singleShot(0, self.advance)
 
     def advance(self):
-        if self.current and self.p.mediaStatus() == QMediaPlayer.EndOfMedia:
+        if self.current and self.index+1 < len(self.files) and self.p.mediaStatus() == QMediaPlayer.EndOfMedia:
             self.start(self.index+1, auto=True)
 
     def closeEvent(self, event):
