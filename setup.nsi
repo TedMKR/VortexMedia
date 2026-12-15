@@ -24,7 +24,7 @@ Section
   CreateShortcut "$DESKTOP\VortexMedia.lnk" "$INSTDIR\pythonw.exe" '"$INSTDIR\player.py"' "$INSTDIR\VortexMedia.ico"
   WriteRegStr HKCU "${KEY}" "DisplayName" "VortexMedia"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\VortexMedia.ico"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.1.2"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.1.3"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
 SectionEnd

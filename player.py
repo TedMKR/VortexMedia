@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QFrame, QPushButton, QSlider, QMenu,
     QMessageBox, QFileDialog,
 )
-from design import STYLE, LOGO, icon, pix
+from design import STYLE, LOGO, KeyboardFocus, icon, pix
 from media import Engine, VIDEO, LISTS, SUBS, local, videos, read_list, save_list, cues, clock
 
 FILTER = "Видео (" + " ".join("*" + x for x in VIDEO) + ")"
@@ -141,8 +141,11 @@ class Player(QWidget):
         self.p.playingChanged.connect(self.playing)
         self.p.errorOccurred.connect(lambda _, msg: self.failed(msg))
         self.shortcuts()
+        self.keyboard_focus = KeyboardFocus(self)
         for widget in [self, *self.findChildren(QWidget)]:
             widget.installEventFilter(self)
+            if isinstance(widget, (QPushButton, QSlider)):
+                widget.installEventFilter(self.keyboard_focus)
 
     def controls(self):
         self.bar = QFrame(self)

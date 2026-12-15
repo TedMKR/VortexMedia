@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
@@ -41,6 +41,25 @@ LOGO = """<svg viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
 <path fill="url(#a)" fill-rule="evenodd" d="M12 22Q8 8 24 10L84 37Q98 44 85 55L38 87Q26 94 23 78Z M30 30L39 67L68 46Z"/>
 <path fill="#dfdcff" d="M42 43L53 47L44 54Z"/></svg>"""
 
+
+class KeyboardFocus(QObject):
+    """Show a keyboard cue only when navigating controls with Tab or Shift+Tab."""
+
+    def eventFilter(self, widget, event):
+        if event.type() == QEvent.FocusIn:
+            active = event.reason() in (Qt.TabFocusReason, Qt.BacktabFocusReason)
+        elif event.type() in (QEvent.FocusOut, QEvent.MouseButtonPress, QEvent.Wheel):
+            active = False
+        else:
+            return False
+        if active != bool(widget.property("keyboardFocus")):
+            widget.setProperty("keyboardFocus", active)
+            widget.style().unpolish(widget)
+            widget.style().polish(widget)
+            widget.update()
+        return False
+
+
 STYLE = """
 QWidget { color:#f5f5ff; font:14px "Segoe UI"; }
 QDialog,QMenu,QListWidget,QMessageBox {background:#161720;}
@@ -54,10 +73,14 @@ QPushButton#tool {background:transparent;padding:0;}
 QPushButton#primary {background:#6958df;}
 QPushButton#primary:hover {background:#8171f5;}
 QPushButton:hover,QPushButton#tool:hover {background:#424355;}
-QPushButton:focus,QSlider:focus,QListWidget:focus {border:2px solid #8fddff;}
+QPushButton[keyboardFocus="true"],QPushButton#tool[keyboardFocus="true"],
+QPushButton#primary[keyboardFocus="true"] {background:#7969ce;}
+QListWidget:focus {border-color:#9894ab;}
 QFrame#bar {background:rgba(24,25,36,226);border:1px solid #424452;border-radius:16px;}
 QSlider {min-height:18px;border:2px solid transparent;}
 QSlider::groove:horizontal {height:4px;background:#515264;border-radius:2px;}
 QSlider::sub-page:horizontal {background:#998aff;border-radius:2px;}
+QSlider[keyboardFocus="true"]::groove:horizontal {background:#b5afcc;}
+QSlider[keyboardFocus="true"]::sub-page:horizontal {background:#d8ceff;}
 QSlider::handle:horizontal {width:12px;background:#eeeaff;margin:-4px 0;border-radius:6px;}
 """

@@ -2,6 +2,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog, QListWidget, QListWidgetItem, QVBoxLayout,
     QHBoxLayout, QFileDialog, QMessageBox, QAbstractItemView, QPushButton)
+from design import KeyboardFocus
 from media import videos, local, read_list, save_list, VIDEO
 
 FILTER = "Видео (" + " ".join("*" + x for x in VIDEO) + ")"
@@ -13,6 +14,7 @@ class Editor(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Плейлист")
         self.resize(690, 460)
+        self.keyboard_focus = KeyboardFocus(self)
         layout = QVBoxLayout(self)
         self.list = QListWidget()
         self.list.setDragDropMode(QAbstractItemView.InternalMove)
@@ -30,6 +32,7 @@ class Editor(QDialog):
             layout.addLayout(row)
             for label, action in actions:
                 btn = QPushButton(label)
+                btn.installEventFilter(self.keyboard_focus)
                 btn.clicked.connect(action)
                 btn.setAutoDefault(False)
                 row.addWidget(btn)

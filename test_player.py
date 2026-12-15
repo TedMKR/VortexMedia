@@ -132,6 +132,24 @@ class Playback(unittest.TestCase):
             ask.assert_called_once()
         self.assertEqual(w.current, self.file)
 
+    def test_control_focus(self):
+        w = self.w
+        w.home.hide()
+        w.bar.show()
+        QTest.qWait(50)
+        for control in (w.sound, w.volume, w.timeline):
+            with self.subTest(control=control.accessibleName()):
+                control.setFocus(Qt.TabFocusReason)
+                self.assertTrue(control.property("keyboardFocus"))
+                QTest.mousePress(control, Qt.LeftButton)
+                self.assertFalse(control.property("keyboardFocus"))
+                QTest.mouseRelease(control, Qt.LeftButton)
+                self.assertFalse(control.property("keyboardFocus"))
+        QTest.keyClick(w.timeline, Qt.Key_Tab)
+        self.assertTrue(self.app.focusWidget().property("keyboardFocus"))
+        QTest.keyClick(self.app.focusWidget(), Qt.Key_Backtab)
+        self.assertTrue(w.timeline.property("keyboardFocus"))
+
     def test_speed_and_volume(self):
         from PySide6.QtGui import QWheelEvent
         from PySide6.QtCore import QPoint, QPointF
