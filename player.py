@@ -11,11 +11,11 @@ from PySide6.QtMultimedia import QMediaPlayer, QMediaMetaData, QVideoFrame
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (
     QApplication, QWidget, QGraphicsView, QGraphicsScene, QGraphicsOpacityEffect,
-    QVBoxLayout, QHBoxLayout, QLabel, QFrame, QPushButton, QSlider, QMenu,
-    QMessageBox, QFileDialog, QWidgetAction,
+    QVBoxLayout, QHBoxLayout, QLabel, QFrame, QSlider, QStyle,
+    QMessageBox, QFileDialog,
 )
 from branding import APP_ICON, WORDMARK
-from design import STYLE, KeyboardFocus, icon, pix
+from design import STYLE, Button, KeyboardFocus, PopupMenu, icon, pix
 from media import Engine, VIDEO, LISTS, SUBS, OPEN_FILTER, local, open_queue, cues, clock
 
 RATES = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3)
@@ -32,7 +32,7 @@ F1    Справка     Ctrl+Q    Закрыть"""
 
 
 def button(row, text, action, glyph=None, primary=False):
-    b = QPushButton("" if glyph else text)
+    b = Button("" if glyph else text)
     b.setMouseTracking(True)
     b.setToolTip(text)
     b.setAccessibleName(text)
@@ -50,6 +50,10 @@ def button(row, text, action, glyph=None, primary=False):
 
 
 class Timeline(QSlider):
+    def initStyleOption(self, option):
+        super().initStyleOption(option)
+        option.state &= ~QStyle.State_HasFocus
+
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
             self.setSliderDown(True)
@@ -149,7 +153,7 @@ class Player(QWidget):
         self.keyboard_focus = KeyboardFocus(self)
         for widget in [self, *self.findChildren(QWidget)]:
             widget.installEventFilter(self)
-            if isinstance(widget, (QPushButton, QSlider)):
+            if isinstance(widget, (Button, QSlider)):
                 widget.installEventFilter(self.keyboard_focus)
 
     def controls(self):
@@ -188,7 +192,7 @@ class Player(QWidget):
         self.track_button = button(row, "Озвучка и субтитры (T)", self.tracks, "tracks")
         button(row, "Плейлист (P)", self.queue, "list")
         button(row, "На весь экран (F)", self.full, "full")
-        button(row, "Меню", self.menu, "more")
+        self.menu_button = button(row, "Меню", self.menu, "more")
         self.effect = QGraphicsOpacityEffect(self.bar)
         self.effect.setOpacity(1)
         self.bar.setGraphicsEffect(self.effect)
@@ -405,26 +409,30 @@ class Player(QWidget):
         except OSError as exc:
             self.warn(f"Не удалось открыть настройки Windows.\n{exc}")
 
-    def menu(self):
-        m = QMenu(self)
-        rates = m.addMenu(f"Скорость     {self.p.playbackRate():g}×")
+    def main_menu(self):
+        menu = PopupMenu(self)
+        menu.heading("Воспроизведение")
+        rates = PopupMenu(menu, f"Скорость\t{self.p.playbackRate():g}×")
+        menu.addMenu(rates)
         for rate in RATES:
             action = rates.addAction(f"{rate:g}×")
             action.setCheckable(True)
             action.setChecked(rate == self.p.playbackRate())
             action.triggered.connect(lambda _, r=rate: self.p.setPlaybackRate(r))
-        pin = m.addAction("Поверх всех окон    Ctrl+T", self.pin)
+        pin = menu.addAction("Поверх всех окон\tCtrl+T", self.pin)
         pin.setCheckable(True)
         pin.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
+        menu.heading("Плеер")
+        menu.addAction("Открыть файл\tCtrl+O", self.choose)
+        menu.addAction("Плейлист\tP", self.queue)
+        menu.addAction("Горячие клавиши\tF1", self.help)
         if sys.platform == "win32":
-            m.addAction("Приложения по умолчанию Windows…", self.default_apps)
-        m.addSeparator()
-        for title, fn in [("Открыть файл    Ctrl+O", self.choose),
-                          ("Плейлист    P", self.queue), ("Горячие клавиши    F1", self.help),
-                          ("Закрыть    Ctrl+Q", self.close)]:
-            m.addAction(title, fn)
-        m.exec(self.bar.mapToGlobal(self.bar.rect().topLeft()))
-        m.deleteLater()
+            menu.addAction("Приложения по умолчанию Windows…", self.default_apps)
+        menu.addAction("Закрыть\tCtrl+Q", self.close)
+        return menu
+
+    def menu(self):
+        self.show_popup(self.main_menu(), self.menu_button)
 
     def choose(self):
         self.home.hide()
@@ -546,20 +554,12 @@ class Player(QWidget):
         event.accept()
 
     def track_menu(self):
-        menu = QMenu(self)
-        menu.setObjectName("tracks")
-        menu.setWindowFlags(menu.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
-        menu.setAttribute(Qt.WA_TranslucentBackground)
+        menu = PopupMenu(self)
         for label, tracks, active, setter in [
             ("Озвучка", self.p.audioTracks(), self.p.activeAudioTrack(), self.p.setActiveAudioTrack),
             ("Субтитры", self.p.subtitleTracks(), self.p.activeSubtitleTrack(), self.subtitle),
         ]:
-            heading = QWidgetAction(menu)
-            title = QLabel(label)
-            title.setObjectName("trackHeading")
-            heading.setDefaultWidget(title)
-            heading.setEnabled(False)
-            menu.addAction(heading)
+            menu.heading(label)
             if not tracks:
                 menu.addAction("Нет встроенных дорожек").setEnabled(False)
             for i, data in enumerate(tracks):
@@ -576,19 +576,24 @@ class Player(QWidget):
         return menu
 
     def tracks(self):
-        if not self.current:
-            return
+        if self.current:
+            self.show_popup(self.track_menu(), self.track_button)
+
+    def show_popup(self, menu, trigger):
         self.cancel_arrow()
-        menu = self.track_menu()
         size = menu.sizeHint()
-        anchor = self.track_button.mapToGlobal(self.track_button.rect().center())
+        anchor = trigger.mapToGlobal(trigger.rect().center())
         corner = self.bar.mapToGlobal(self.bar.rect().topRight())
-        anchor.setX(min(anchor.x()-size.width()//2, corner.x()-size.width()))
+        anchor.setX(min(anchor.x()-size.width()//2, corner.x()-size.width()+1))
         anchor.setY(corner.y()-size.height()-8)
         self.timer.stop()
-        menu.exec(anchor)
-        menu.deleteLater()
-        self.wake()
+        trigger.setDown(True)
+        try:
+            menu.exec(anchor)
+        finally:
+            trigger.setDown(False)
+            menu.deleteLater()
+            self.wake()
 
     def subtitle(self, i):
         self.external = []

@@ -174,7 +174,7 @@ class Playback(unittest.TestCase):
         self.wait(lambda: w.p.position() > 100)
         menu = w.track_menu()
         self.assertTrue(menu.testAttribute(Qt.WA_TranslucentBackground))
-        self.assertEqual([x.text() for x in menu.findChildren(QLabel, "trackHeading")],
+        self.assertEqual([x.text() for x in menu.findChildren(QLabel, "menuHeading")],
                          ["Озвучка", "Субтитры"])
         w.subtitle(0)
         sink = w.video.videoSink()
@@ -265,6 +265,42 @@ class Playback(unittest.TestCase):
             self.wait(lambda: w.p.position() >= 1450)
             ask.assert_called_once()
         self.assertEqual(w.current, self.file)
+
+    def test_popup_style_and_actions(self):
+        from PySide6.QtWidgets import QMenu
+        w = self.w
+        menu = w.main_menu()
+        rates = menu.findChild(QMenu)
+        for popup in (menu, rates, w.track_menu()):
+            self.assertTrue(popup.testAttribute(Qt.WA_TranslucentBackground))
+            self.assertTrue(popup.windowFlags() & Qt.FramelessWindowHint)
+            self.assertTrue(popup.windowFlags() & Qt.NoDropShadowWindowHint)
+            popup.resize(popup.sizeHint())
+            image = popup.grab().toImage()
+            self.assertEqual(image.pixelColor(0, 0).alpha(), 0)
+            edge = image.pixelColor(image.width()//2, 0)
+            self.assertEqual(edge, image.pixelColor(image.width()//2, 4))
+            self.assertTrue(0 < edge.alpha() < 255)
+        self.assertEqual([a.text() for a in rates.actions() if a.isChecked()], ["1×"])
+        next(a for a in rates.actions() if a.text() == "1.5×").trigger()
+        self.assertEqual(w.p.playbackRate(), 1.5)
+        with patch.object(QFileDialog, "getOpenFileName", return_value=("", "")) as pick:
+            next(a for a in menu.actions() if a.text().endswith("Ctrl+O")).trigger()
+            pick.assert_called_once()
+
+    def test_button_focus_paint(self):
+        from PySide6.QtWidgets import QStyle, QStyleOptionButton, QStyleOptionSlider
+        w = self.w
+        w.home.hide()
+        w.bar.show()
+        QTest.qWait(40)
+        for control in (w.menu_button, w.track_button, w.play, w.volume, w.timeline):
+            control.setFocus(Qt.TabFocusReason)
+            self.assertTrue(control.hasFocus())
+            self.assertTrue(control.property("keyboardFocus"))
+            opt = QStyleOptionButton() if isinstance(control, QPushButton) else QStyleOptionSlider()
+            control.initStyleOption(opt)
+            self.assertFalse(opt.state & QStyle.State_HasFocus)
 
     def test_control_focus(self):
         w = self.w

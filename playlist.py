@@ -3,8 +3,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QRect, QEvent
 from PySide6.QtGui import QShortcut
 from PySide6.QtWidgets import (QDialog, QListWidget, QListWidgetItem, QVBoxLayout,
-    QHBoxLayout, QFileDialog, QMessageBox, QAbstractItemView, QPushButton, QStyledItemDelegate)
-from design import KeyboardFocus, icon
+    QHBoxLayout, QFileDialog, QMessageBox, QAbstractItemView, QStyledItemDelegate)
+from design import Button, KeyboardFocus, icon
 from media import VIDEO_FILTER, PLAYLIST_FILTER, videos, local, save_list
 
 
@@ -86,7 +86,7 @@ class Editor(QDialog):
             ("+ Файлы", self.files), ("+ Папка", self.folder), ("Сохранить", self.save),
             ("Очистить список", self.list.clear), ("Воспроизвести", self.accept),
         ]:
-            btn = QPushButton(label)
+            btn = Button(label)
             btn.installEventFilter(self.keyboard_focus)
             btn.installEventFilter(self)
             btn.clicked.connect(action)

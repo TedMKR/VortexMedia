@@ -1,6 +1,7 @@
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QLabel, QMenu, QPushButton, QStyle, QWidgetAction
 
 PATHS = {
     "play": "M7 4L20 12L7 20Z",
@@ -34,6 +35,29 @@ def icon(name):
     stroke-linecap="round" stroke-linejoin="round"/></svg>''', 48))
 
 
+class Button(QPushButton):
+    def initStyleOption(self, option):
+        super().initStyleOption(option)
+        # Keep real keyboard focus, but don't ask the Windows style to paint
+        # its dotted focus rectangle over the custom keyboard highlight.
+        option.state &= ~QStyle.State_HasFocus
+
+
+class PopupMenu(QMenu):
+    def __init__(self, parent, title=""):
+        super().__init__(title, parent)
+        self.setWindowFlags(self.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+
+    def heading(self, text):
+        action = QWidgetAction(self)
+        title = QLabel(text)
+        title.setObjectName("menuHeading")
+        action.setDefaultWidget(title)
+        action.setEnabled(False)
+        self.addAction(action)
+
+
 class KeyboardFocus(QObject):
     """Show a keyboard cue only when navigating controls with Tab or Shift+Tab."""
 
@@ -57,19 +81,17 @@ QWidget {color:#f7f6fc; font:14px "Segoe UI";}
 QFrame#home {background:#0e0b1e;}
 QFrame#home QLabel {background:transparent;}
 QLabel#hint {color:#b7b9d8; font-size:15px;}
-QDialog,QMenu,QListWidget,QMessageBox {background:#15122a;}
-QMenu {padding:5px;border:1px solid #363152;}
-QMenu#tracks {background:rgba(14,11,30,228);border:1px solid #50496e;border-radius:16px;padding:8px;}
-QMenu#tracks::item {padding:8px 22px 8px 34px;border-radius:8px;}
-QMenu#tracks::item:selected {background:#393878;}
-QMenu#tracks::item:disabled {color:#b7b9d8;}
-QLabel#trackHeading {color:#a7b1ff;font-size:15px;font-weight:600;padding:8px 12px 5px;background:transparent;}
-QListWidget {background:#0e0b1e;border:1px solid #363152;outline:none;}
-QListWidget::item {background:transparent;}
-QListWidget::item,QMenu::item {padding:9px 16px;}
-QListWidget#playlist::item {padding-right:44px;}
+QDialog,QMessageBox {background:#15122a;}
+QMenu,QFrame#bar {background:rgba(14,11,30,228);border:none;border-radius:16px;}
+QMenu {padding:8px;outline:none;}
+QMenu::item {padding:8px 22px 8px 18px;border-radius:9px;background:transparent;}
 QMenu::item:selected,QListWidget::item:selected {background:#393878;}
-QPushButton {background:#262242;border:2px solid transparent;border-radius:10px;padding:8px 14px;}
+QMenu::item:disabled {color:#b7b9d8;}
+QLabel#menuHeading {color:#a7b1ff;font-size:15px;font-weight:600;padding:8px 12px 5px;background:transparent;}
+QListWidget {background:#0e0b1e;border:none;outline:none;border-radius:12px;padding:5px;}
+QListWidget::item {background:transparent;padding:9px 44px 9px 12px;border-radius:8px;}
+QPushButton,QSlider {border:none;outline:none;}
+QPushButton {background:#262242;border-radius:10px;padding:10px 16px;}
 QPushButton#tool {background:transparent;padding:0;}
 QPushButton#primary {
     color:white;
@@ -78,15 +100,14 @@ QPushButton#primary {
 QPushButton#primary:hover {
     background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #7745f0,stop:.52 #4967dd,stop:1 #0a92b8);
 }
-QFrame#home QPushButton {padding:10px 22px;font-weight:600;border-radius:12px;}
+QFrame#home QPushButton {padding:12px 24px;font-weight:600;border-radius:12px;}
 QPushButton#help {color:#a7b1ff;background:transparent;}
 QPushButton#help:hover {color:white;background:#1e1b38;}
 QPushButton:hover,QPushButton#tool:hover {background:#393665;}
 QPushButton[keyboardFocus="true"],QPushButton#tool[keyboardFocus="true"],
 QPushButton#primary[keyboardFocus="true"],QPushButton#help[keyboardFocus="true"] {background:#5551bd;color:white;}
-QListWidget:focus {border-color:#554f75;}
-QFrame#bar {background:rgba(14,11,30,226);border:1px solid #3a3658;border-radius:16px;}
-QSlider {min-height:18px;border:2px solid transparent;}
+QPushButton#tool:pressed {background:#393878;}
+QSlider {min-height:22px;}
 QSlider::groove:horizontal {height:4px;background:#494660;border-radius:2px;}
 QSlider::sub-page:horizontal {
     background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #7868fc,stop:1 #2ec7ed);
