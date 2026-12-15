@@ -13,6 +13,7 @@ PATHS = {
     "tracks": "M3 5H21V19H3Z M7 11H10 M14 11H17 M7 15H17",
     "list": "M4 6H20 M4 12H13 M4 18H13 M17 11L22 15L17 19Z",
     "more": "M5 12h1 M12 12h1 M19 12h1",
+    "trash": "M4 6H20 M9 6V3H15V6 M6 6L7 21H17L18 6 M10 10V17 M14 10V17",
 }
 
 
@@ -57,12 +58,16 @@ QFrame#home {background:#0e0b1e;}
 QFrame#home QLabel {background:transparent;}
 QLabel#hint {color:#b7b9d8; font-size:15px;}
 QDialog,QMenu,QListWidget,QMessageBox {background:#15122a;}
-QFileDialog QAbstractItemView,QFileDialog QComboBox,QFileDialog QLineEdit,
-QFileDialog QHeaderView::section {background:#211e39;color:#f7f6fc;}
 QMenu {padding:5px;border:1px solid #363152;}
+QMenu#tracks {background:rgba(14,11,30,228);border:1px solid #50496e;border-radius:16px;padding:8px;}
+QMenu#tracks::item {padding:8px 22px 8px 34px;border-radius:8px;}
+QMenu#tracks::item:selected {background:#393878;}
+QMenu#tracks::item:disabled {color:#b7b9d8;}
+QLabel#trackHeading {color:#a7b1ff;font-size:15px;font-weight:600;padding:8px 12px 5px;background:transparent;}
 QListWidget {background:#0e0b1e;border:1px solid #363152;outline:none;}
 QListWidget::item {background:transparent;}
 QListWidget::item,QMenu::item {padding:9px 16px;}
+QListWidget#playlist::item {padding-right:44px;}
 QMenu::item:selected,QListWidget::item:selected {background:#393878;}
 QPushButton {background:#262242;border:2px solid transparent;border-radius:10px;padding:8px 14px;}
 QPushButton#tool {background:transparent;padding:0;}

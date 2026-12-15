@@ -1,66 +1,109 @@
 from pathlib import Path
-from PySide6.QtCore import Qt, QIdentityProxyModel
+
+from PySide6.QtCore import Qt, QRect, QEvent
+from PySide6.QtGui import QShortcut
 from PySide6.QtWidgets import (QDialog, QListWidget, QListWidgetItem, QVBoxLayout,
-    QHBoxLayout, QFileDialog, QMessageBox, QAbstractItemView, QPushButton)
-from design import KeyboardFocus
-from media import VIDEO_FILTER, PLAYLIST_FILTER, OPEN_FILTER, videos, local, open_queue, save_list
+    QHBoxLayout, QFileDialog, QMessageBox, QAbstractItemView, QPushButton, QStyledItemDelegate)
+from design import KeyboardFocus, icon
+from media import VIDEO_FILTER, PLAYLIST_FILTER, videos, local, save_list
 
 
-class FolderPreview(QIdentityProxyModel):
-    """Let users see the videos without selecting a file instead of a directory."""
+class TrackDelegate(QStyledItemDelegate):
+    """Draw the action in the row so it follows drag-and-drop and scrolling."""
 
-    def flags(self, index):
-        flags = super().flags(index)
-        if index.isValid() and not self.sourceModel().isDir(self.mapToSource(index)):
-            flags &= ~Qt.ItemIsSelectable
-        return flags
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.trash = icon("trash")
+
+    @staticmethod
+    def target(rect):
+        return QRect(rect.right() - 38, rect.top(), 36, rect.height())
+
+    def paint(self, painter, option, index):
+        super().paint(painter, option, index)
+        area = self.target(option.rect)
+        self.trash.paint(painter, area.center().x()-9, area.center().y()-9, 18, 18)
 
 
-def folder_dialog(parent, directory):
-    dialog = QFileDialog(parent, "Добавить папку")
-    # Windows' native directory picker always hides files.
-    dialog.setOption(QFileDialog.DontUseNativeDialog)
-    dialog.setOption(QFileDialog.ReadOnly)
-    dialog.setFileMode(QFileDialog.Directory)
-    dialog.setOption(QFileDialog.ShowDirsOnly, False)
-    dialog.setNameFilter(VIDEO_FILTER)
-    dialog.setProxyModel(FolderPreview(dialog))
-    dialog.setLabelText(QFileDialog.Accept, "Добавить папку")
-    if directory:
-        dialog.setDirectory(directory)
-    dialog.resize(820, 500)
-    return dialog
+class PlaylistView(QListWidget):
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("playlist")
+        self.setItemDelegate(TrackDelegate(self))
+        self.setDragDropMode(QAbstractItemView.InternalMove)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setTextElideMode(Qt.ElideMiddle)
+        self.setMouseTracking(True)
+        self.pressed_item = None
+
+    def delete_target(self, pos):
+        item = self.itemAt(pos)
+        if item and TrackDelegate.target(self.visualItemRect(item)).contains(pos):
+            return item
+
+    def mouseMoveEvent(self, event):
+        if self.pressed_item is None:
+            self.viewport().setCursor(Qt.PointingHandCursor if self.delete_target(event.position().toPoint())
+                                      else Qt.ArrowCursor)
+            super().mouseMoveEvent(event)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.pressed_item = self.delete_target(event.position().toPoint())
+            if self.pressed_item is not None:
+                return
+        super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        if self.delete_target(event.position().toPoint()) is None:
+            super().mouseDoubleClickEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton and self.pressed_item is not None:
+            item, self.pressed_item = self.pressed_item, None
+            if item is self.delete_target(event.position().toPoint()):
+                self.takeItem(self.row(item))
+            return
+        super().mouseReleaseEvent(event)
 
 
 class Editor(QDialog):
     def __init__(self, parent, files, index):
         super().__init__(parent)
         self.setWindowTitle("Плейлист")
-        self.resize(690, 460)
+        self.resize(740, 460)
         self.keyboard_focus = KeyboardFocus(self)
         layout = QVBoxLayout(self)
-        self.list = QListWidget()
-        self.list.setDragDropMode(QAbstractItemView.InternalMove)
+        self.list = PlaylistView()
         self.list.itemDoubleClicked.connect(self.accept)
         layout.addWidget(self.list)
         self.add(files)
-        self.list.setCurrentRow(index)
-        for actions in [
-            [("+ Файлы", self.files), ("+ Папка", self.folder), ("Открыть список", self.load),
-             ("Сохранить", self.save)],
-            [("↑", lambda: self.move_row(-1)), ("↓", lambda: self.move_row(1)),
-             ("Удалить", self.remove), ("Очистить", self.list.clear), ("Воспроизвести", self.accept)],
+        if index >= 0:
+            self.list.setCurrentRow(index)
+        row = QHBoxLayout()
+        layout.addLayout(row)
+        for label, action in [
+            ("+ Файлы", self.files), ("+ Папка", self.folder), ("Сохранить", self.save),
+            ("Очистить список", self.list.clear), ("Воспроизвести", self.accept),
         ]:
-            row = QHBoxLayout()
-            layout.addLayout(row)
-            for label, action in actions:
-                btn = QPushButton(label)
-                btn.installEventFilter(self.keyboard_focus)
-                btn.clicked.connect(action)
-                btn.setAutoDefault(False)
-                row.addWidget(btn)
+            btn = QPushButton(label)
+            btn.installEventFilter(self.keyboard_focus)
+            btn.installEventFilter(self)
+            btn.clicked.connect(action)
+            btn.setAutoDefault(False)
+            row.addWidget(btn)
         btn.setObjectName("primary")
         btn.setDefault(True)
+        self.list.setFocus()
+        QShortcut("Delete", self, activated=lambda: self.list.takeItem(self.list.currentRow()))
+
+    def eventFilter(self, obj, event):
+        if (event.type() == QEvent.KeyPress and event.key() in (Qt.Key_Up, Qt.Key_Down)
+                and event.modifiers() == Qt.NoModifier):
+            self.list.setFocus()
+            self.list.keyPressEvent(event)
+            return True
+        return super().eventFilter(obj, event)
 
     def accept(self):
         if self.list.count():
@@ -74,18 +117,11 @@ class Editor(QDialog):
             item.setData(Qt.UserRole, str(path))
             item.setToolTip(str(path))
             self.list.addItem(item)
+        if self.list.count() and self.list.currentRow() < 0:
+            self.list.setCurrentRow(0)
 
     def paths(self):
         return [Path(self.list.item(i).data(Qt.UserRole)) for i in range(self.list.count())]
-
-    def move_row(self, delta):
-        i = self.list.currentRow()
-        if i >= 0 and 0 <= i+delta < self.list.count():
-            self.list.insertItem(i+delta, self.list.takeItem(i))
-            self.list.setCurrentRow(i+delta)
-
-    def remove(self):
-        self.list.takeItem(self.list.currentRow())
 
     def directory(self):
         item = self.list.currentItem()
@@ -99,32 +135,16 @@ class Editor(QDialog):
             QMessageBox.warning(self, "Видео", str(exc))
 
     def folder(self):
-        dialog = folder_dialog(self, self.directory())
+        directory = QFileDialog.getExistingDirectory(self, "Добавить папку", self.directory())
+        if not directory:
+            return
         try:
-            if dialog.exec():
-                paths = videos(dialog.selectedFiles()[0])
-                if not paths:
-                    raise ValueError("В этой папке нет поддерживаемых видео")
-                self.add(paths)
+            paths = videos(directory)
+            if not paths:
+                raise ValueError("В этой папке нет поддерживаемых видео")
+            self.add(paths)
         except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "Папка", str(exc))
-        finally:
-            dialog.deleteLater()
-
-    def load(self):
-        names = QFileDialog.getOpenFileNames(
-            self, "Открыть видео или плейлист", self.directory(), OPEN_FILTER)[0]
-        if not names:
-            return
-        try:
-            paths, index = open_queue(names)
-        except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "Плейлист", str(exc))
-            return
-        self.list.clear()
-        self.add(paths)
-        self.list.setCurrentRow(index)
-        self.list.scrollToItem(self.list.currentItem())
 
     def save(self):
         name = QFileDialog.getSaveFileName(self, "Сохранить", "Видео.m3u8", PLAYLIST_FILTER)[0]

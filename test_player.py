@@ -11,8 +11,8 @@ from PySide6.QtCore import Qt, QSettings
 from PySide6.QtWidgets import QApplication, QMessageBox, QFileDialog, QPushButton
 from PySide6.QtTest import QTest
 from player import Player, STYLE
-from playlist import Editor, folder_dialog
-from media import videos, read_list, save_list, clock
+from playlist import Editor, TrackDelegate
+from media import videos, read_list, save_list, clock, open_queue
 
 
 class Playback(unittest.TestCase):
@@ -60,7 +60,7 @@ class Playback(unittest.TestCase):
         paths = videos(self.folder)
         self.assertEqual(paths, [self.file, self.second])
         editor = Editor(self.w, paths, 0)
-        editor.move_row(1)
+        self.assertTrue(editor.list.model().moveRow(editor.list.rootIndex(), 0, editor.list.rootIndex(), 2))
         dest = self.folder/"test.m3u8"
         save_list(dest, editor.paths())
         self.assertEqual(read_list(dest), paths[::-1])
@@ -78,52 +78,119 @@ class Playback(unittest.TestCase):
         (season / "02.srt").touch()
         playlist = season / "Сезон.m3u8"
         save_list(playlist, clips[::-1])
-        editor = Editor(self.w, [self.file], 0)
-        with patch.object(QFileDialog, "getOpenFileNames") as choose:
-            choose.return_value = ([str(clips[1])], "")
-            editor.load()
-            first_filter = choose.call_args.args[3].split(";;")[0]
-            for pattern in ("*.avi", "*.mkv", "*.webm", "*.m3u", "*.m3u8"):
-                self.assertIn(pattern, first_filter.split("(")[1].rstrip(")").split())
-            self.assertEqual(editor.paths(), clips)
-            self.assertEqual(editor.list.currentRow(), 1)
-            choose.return_value = ([str(clips[2]), str(clips[0])], "")
-            editor.load()
-            self.assertEqual(editor.paths(), [clips[2], clips[0]])
-            choose.return_value = ([str(playlist)], "")
-            editor.load()
-            self.assertEqual(editor.paths(), clips[::-1])
-            choose.return_value = ([], "")
-            editor.load()
-            self.assertEqual(editor.paths(), clips[::-1])
-            choose.return_value = ([str(season / "02.srt")], "")
-            with patch.object(QMessageBox, "warning") as warning:
-                editor.load()
-                warning.assert_called_once()
-            self.assertEqual(editor.paths(), clips[::-1])
+        self.assertEqual(open_queue([clips[1]]), (clips, 1))
+        self.assertEqual(open_queue([clips[2], clips[0]]), ([clips[2], clips[0]], 0))
+        self.assertEqual(open_queue([playlist]), (clips[::-1], 0))
+        with self.assertRaises(ValueError):
+            open_queue([season / "02.srt"])
 
-    def test_add_folder_preview(self):
-        from PySide6.QtWidgets import QTreeView
+    def test_native_dialogs(self):
+        editor = Editor(self.w, [], -1)
+        with patch.object(QFileDialog, "getExistingDirectory", return_value=str(self.folder)) as pick:
+            editor.folder()
+            pick.assert_called_once_with(editor, "Добавить папку", "")
+        self.assertEqual(editor.paths(), [self.file, self.second])
+        with patch.object(QFileDialog, "getExistingDirectory", return_value=""):
+            editor.folder()
+        self.assertEqual(editor.paths(), [self.file, self.second])
+        with patch.object(QFileDialog, "getOpenFileNames", return_value=([str(self.file)], "")):
+            editor.files()
+        self.assertEqual(editor.paths()[-1], self.file)
+        self.assertEqual(editor.list.count(), 3)
 
-        folder = self.folder / "S10"
-        folder.mkdir()
-        for name in ("01.AVI", "02.WebM", "03.mkv", "notes.txt"):
-            (folder / name).touch()
-        dialog = folder_dialog(self.w, str(folder))
-        dialog.setViewMode(QFileDialog.Detail)
-        dialog.show()
-        try:
-            view = dialog.findChild(QTreeView)
-            model = view.model()
-            root = view.rootIndex()
-            self.wait(lambda: model.rowCount(root) >= 3)
-            rows = [model.index(i, 0, root) for i in range(model.rowCount(root))]
-            self.assertEqual({row.data() for row in rows}, {"01.AVI", "02.WebM", "03.mkv"})
-            self.assertFalse(any(row.flags() & Qt.ItemIsSelectable for row in rows))
-            self.assertTrue(folder.samefile(dialog.selectedFiles()[0]))
-        finally:
-            dialog.close()
-            dialog.deleteLater()
+    def test_playlist_controls(self):
+        editor = Editor(self.w, [self.file, self.second], 0)
+        editor.show()
+        editor.activateWindow()
+        QTest.qWait(60)
+        buttons = {b.text(): b for b in editor.findChildren(QPushButton)}
+        self.assertEqual(set(buttons), {"+ Файлы", "+ Папка", "Очистить список",
+                                        "Сохранить", "Воспроизвести"})
+        buttons["Сохранить"].setFocus()
+        QTest.keyClick(buttons["Сохранить"], Qt.Key_Down)
+        self.assertEqual(editor.list.currentRow(), 1)
+        QTest.keyClick(editor.list, Qt.Key_Up)
+        self.assertEqual(editor.list.currentRow(), 0)
+        self.assertEqual(self.w.volume.value(), 80)
+        rect = editor.list.visualItemRect(editor.list.item(1))
+        QTest.mouseClick(editor.list.viewport(), Qt.LeftButton, pos=TrackDelegate.target(rect).center())
+        self.assertEqual(editor.paths(), [self.file])
+        buttons["Очистить список"].click()
+        self.assertEqual(editor.paths(), [])
+        editor.close()
+
+    def test_hide_home_during_dialogs(self):
+        w = self.w
+
+        def cancel(*args):
+            self.assertFalse(w.home.isVisible())
+            return "", ""
+
+        with patch.object(QFileDialog, "getOpenFileName", side_effect=cancel) as pick:
+            w.choose()
+            self.assertIn("*.m3u8", pick.call_args.args[3])
+        self.assertTrue(w.home.isVisible())
+        w.current = self.file
+        w.settings.setValue(w.key(), 1000)
+        w.current = None
+
+        def resume(*args):
+            self.assertFalse(w.home.isVisible())
+            return QMessageBox.Yes
+
+        with patch.object(QMessageBox, "question", side_effect=resume) as ask:
+            w.open_path(self.file)
+            ask.assert_called_once()
+        self.assertFalse(w.home.isVisible())
+        self.wait(lambda: w.p.position() >= 1000)
+
+    def test_arrow_keys(self):
+        w = self.w
+        w.open_path(self.file)
+        self.wait(lambda: w.p.position() > 100)
+        w.p.pause()
+        w.timeline.setFocus()
+        w.mute()
+        QTest.keyClick(w.timeline, Qt.Key_Up)
+        self.assertFalse(w.audio.isMuted())
+        self.assertEqual(w.volume.value(), 85)
+        QTest.keyClick(w.volume, Qt.Key_Down)
+        self.assertEqual(w.volume.value(), 80)
+        for key, direction in [(Qt.Key_Right, 1), (Qt.Key_Left, -1)]:
+            before = w.p.position()
+            QTest.keyPress(w.timeline, key)
+            QTest.qWait(690)
+            QTest.keyRelease(w.timeline, key)
+            self.assertGreater((w.p.position()-before)*direction, 3000)
+            self.assertFalse(w.seek_timer.isActive())
+            self.assertEqual(w.current, self.file)
+        QTest.keyClick(w.timeline, Qt.Key_Right)
+        self.assertEqual(w.current, self.second)
+
+    def test_track_menu_and_subtitles(self):
+        from PySide6.QtWidgets import QLabel
+        w = self.w
+        w.open_path(self.file)
+        self.wait(lambda: w.p.position() > 100)
+        menu = w.track_menu()
+        self.assertTrue(menu.testAttribute(Qt.WA_TranslucentBackground))
+        self.assertEqual([x.text() for x in menu.findChildren(QLabel, "trackHeading")],
+                         ["Озвучка", "Субтитры"])
+        w.subtitle(0)
+        sink = w.video.videoSink()
+        self.wait(lambda: sink.subtitleText() == "Тест" and w.caption.isVisible())
+        QTest.qWait(150)
+        w.p.pause()
+        self.assertEqual(w.caption.text(), "Тест")
+        self.assertEqual(sink.videoFrame().subtitleText(), "")
+        self.assertLess(w.caption.geometry().bottom(), w.bar.y())
+        w.load_sub(self.sub)
+        self.wait(lambda: w.p.activeSubtitleTrack() == -1)
+        self.assertTrue(w.caption.isVisible())
+        self.assertEqual(sink.videoFrame().subtitleText(), "")
+        self.assertEqual(w.caption.text(), "Тест")
+        w.subtitle(-1)
+        self.assertFalse(w.caption.isVisible())
 
     def test_toolbar(self):
         w = self.w

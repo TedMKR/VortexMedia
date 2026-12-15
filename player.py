@@ -5,14 +5,14 @@ from pathlib import Path
 import sys
 
 os.environ.setdefault("QT_MEDIA_BACKEND", "ffmpeg")
-from PySide6.QtCore import QUrl, Qt, QEvent, QTimer, QSettings, QPropertyAnimation, QSize, QStandardPaths, QTranslator, QLibraryInfo
+from PySide6.QtCore import QUrl, Qt, QEvent, Slot, QTimer, QSettings, QPropertyAnimation, QSize, QStandardPaths, QTranslator, QLibraryInfo
 from PySide6.QtGui import QIcon, QShortcut
-from PySide6.QtMultimedia import QMediaPlayer, QMediaMetaData
+from PySide6.QtMultimedia import QMediaPlayer, QMediaMetaData, QVideoFrame
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (
     QApplication, QWidget, QGraphicsView, QGraphicsScene, QGraphicsOpacityEffect,
     QVBoxLayout, QHBoxLayout, QLabel, QFrame, QPushButton, QSlider, QMenu,
-    QMessageBox, QFileDialog,
+    QMessageBox, QFileDialog, QWidgetAction,
 )
 from branding import APP_ICON, WORDMARK
 from design import STYLE, KeyboardFocus, icon, pix
@@ -21,11 +21,11 @@ from media import Engine, VIDEO, LISTS, SUBS, OPEN_FILTER, local, open_queue, cu
 RATES = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3)
 HELP = """Ctrl+O    Открыть файл
 P    Плейлист     T    Дорожки
-← / →    Предыдущее / следующее видео
+← / →    Нажать — сменить видео, удерживать — перемотать
 J / L    Назад / вперёд на 10 секунд
 Пробел    Пауза / воспроизведение
 [ / ]    Скорость     0    Обычная скорость
-+ / − или колесо    Громкость     M    Без звука
+↑ / ↓, + / − или колесо    Громкость     M    Без звука
 Ctrl+T    Поверх всех окон
 F    На весь экран     Esc    Выйти из режима
 F1    Справка     Ctrl+Q    Закрыть"""
@@ -70,12 +70,6 @@ class Timeline(QSlider):
         else:
             super().mouseReleaseEvent(event)
 
-    def event(self, event):
-        if event.type() == QEvent.ShortcutOverride and event.key() in (Qt.Key_Left, Qt.Key_Right):
-            event.ignore()
-            return False
-        return super().event(event)
-
 
 class Player(QWidget):
     def __init__(self):
@@ -89,6 +83,10 @@ class Player(QWidget):
         self.files, self.external = [], []
         self.index = -1
         self.wheel_delta = 0
+        self.arrow = None
+        self.seeking = False
+        self.seek_timer = QTimer(self)
+        self.seek_timer.timeout.connect(self.hold_seek)
         self.current = None
         self.resume = 0
         self.track_timer = QTimer(self, singleShot=True, interval=180)
@@ -139,6 +137,9 @@ class Player(QWidget):
         self.caption.setStyleSheet("background:rgba(0,0,0,165);font-size:21px;padding:5px")
         self.caption.hide()
         self.controls()
+        sink = self.video.videoSink()
+        sink.videoFrameChanged.connect(self.clear_frame_caption)
+        sink.subtitleTextChanged.connect(self.update_caption)
         self.p.positionChanged.connect(self.tick)
         self.p.durationChanged.connect(self.timeline.setMaximum)
         self.p.mediaStatusChanged.connect(self.status)
@@ -184,7 +185,7 @@ class Player(QWidget):
         self.play = button(row, "Пауза / Старт (Пробел)", self.toggle, "play", True)
         button(row, "Следующее (→)", lambda: self.step(1), "next")
         row.addStretch()
-        button(row, "Дорожки (T)", self.tracks, "tracks")
+        self.track_button = button(row, "Озвучка и субтитры (T)", self.tracks, "tracks")
         button(row, "Плейлист (P)", self.queue, "list")
         button(row, "На весь экран (F)", self.full, "full")
         button(row, "Меню", self.menu, "more")
@@ -227,20 +228,66 @@ class Player(QWidget):
                 self.animate(1)
             self.timer.start()
 
+    def adjust_volume(self, steps):
+        self.volume.setValue(self.volume.value() + steps * 5)
+        if self.audio.isMuted():
+            self.mute()
+
+    def cancel_arrow(self):
+        self.seek_timer.stop()
+        self.arrow = None
+        self.seeking = False
+
+    def hold_seek(self):
+        if not self.seeking:
+            self.seeking = True
+            self.seek_timer.setInterval(250)
+        self.wake()
+        # Keep a held key inside this video, including near the end.
+        limit = max(0, self.p.duration() - 500)
+        target = self.p.position() + self.arrow * 5000
+        self.engine.seek(min(target, limit))
+
+    def arrow_key(self, event):
+        key = event.key()
+        pressed = event.type() == QEvent.KeyPress
+        if key in (Qt.Key_Up, Qt.Key_Down):
+            if pressed:
+                self.adjust_volume(1 if key == Qt.Key_Up else -1)
+            return True
+        if key not in (Qt.Key_Left, Qt.Key_Right):
+            return False
+        if event.isAutoRepeat():
+            return True
+        direction = 1 if key == Qt.Key_Right else -1
+        if pressed:
+            self.arrow = direction
+            self.seeking = False
+            self.seek_timer.start(350)
+        elif self.arrow == direction:
+            tap = not self.seeking
+            self.cancel_arrow()
+            if tap:
+                self.step(direction)
+        return True
+
     def eventFilter(self, obj, event):
         if isinstance(obj, QWidget) and obj.window() is self:
             if event.type() in (QEvent.MouseMove, QEvent.KeyPress, QEvent.ShortcutOverride,
                                 QEvent.MouseButtonPress, QEvent.HoverMove):
                 self.wake()
+            if obj is self and event.type() in (QEvent.WindowDeactivate, QEvent.WindowBlocked):
+                self.cancel_arrow()
+            if self.current and event.type() in (QEvent.KeyPress, QEvent.KeyRelease):
+                if (event.type() == QEvent.KeyRelease or event.modifiers() == Qt.NoModifier) and self.arrow_key(event):
+                    return True
             if event.type() == QEvent.Wheel and self.current and obj is self.view.viewport():
                 self.wake()
                 self.wheel_delta += event.angleDelta().y()
                 steps = int(self.wheel_delta / 120)
                 self.wheel_delta -= steps * 120
                 if steps:
-                    self.volume.setValue(self.volume.value() + steps * 5)
-                    if self.audio.isMuted():
-                        self.mute()
+                    self.adjust_volume(steps)
                 return True
             if event.type() == QEvent.MouseButtonDblClick and obj is self.view.viewport():
                 self.full()
@@ -268,8 +315,23 @@ class Player(QWidget):
             self.timeline.blockSignals(False)
             self.elapsed.setText(clock(ms))
         self.total.setText(clock(self.p.duration()))
-        text = ("\n".join(t for a, b, t in self.external if a <= ms < b)
-                if self.external else self.video.videoSink().subtitleText())
+        self.update_caption()
+
+    @Slot(QVideoFrame)
+    def clear_frame_caption(self, frame):
+        # QGraphicsVideoItem shares this frame and would paint its own subtitle
+        # beneath the controls. Keep the text on the sink, including while paused.
+        if frame.subtitleText():
+            frame.setSubtitleText("")
+
+    @Slot()
+    def update_caption(self):
+        text = ""
+        if self.current and self.external:
+            ms = self.p.position()
+            text = "\n".join(t for a, b, t in self.external if a <= ms < b)
+        elif self.current and self.p.activeSubtitleTrack() >= 0 and not self.track_timer.isActive():
+            text = self.video.videoSink().subtitleText()
         if text != self.caption.text():
             self.caption.setText(text)
             self.caption.setVisible(bool(text))
@@ -282,13 +344,12 @@ class Player(QWidget):
             "[": lambda: self.change_speed(-1), "]": lambda: self.change_speed(1),
             "0": lambda: self.p.setPlaybackRate(1),
             "Space": self.toggle, "F": self.full, "Esc": self.escape, "M": self.mute,
-            "Left": lambda: self.step(-1), "Right": lambda: self.step(1),
             "J": lambda: self.engine.seek(self.p.position()-10000),
             "L": lambda: self.engine.seek(self.p.position()+10000),
             "P": self.queue, "T": self.tracks, "F1": self.help,
-            "+": lambda: self.volume.setValue(self.volume.value()+5),
-            "=": lambda: self.volume.setValue(self.volume.value()+5),
-            "-": lambda: self.volume.setValue(self.volume.value()-5),
+            "+": lambda: self.adjust_volume(1),
+            "=": lambda: self.adjust_volume(1),
+            "-": lambda: self.adjust_volume(-1),
         }.items():
             QShortcut(key, self, activated=fn)
 
@@ -366,9 +427,14 @@ class Player(QWidget):
         m.deleteLater()
 
     def choose(self):
-        name = QFileDialog.getOpenFileName(self, "Открыть", "", OPEN_FILTER)[0]
-        if name:
-            self.open_path(name)
+        self.home.hide()
+        self.repaint()
+        try:
+            name = QFileDialog.getOpenFileName(self, "Открыть", "", OPEN_FILTER)[0]
+            if name:
+                self.open_path(name)
+        finally:
+            self.home.setVisible(self.current is None)
 
     def dragEnterEvent(self, e):
         urls = e.mimeData().urls()
@@ -406,6 +472,7 @@ class Player(QWidget):
     def failed(self, msg):
         if self.current:
             logging.error("%s: %s", self.current, msg)
+            self.cancel_arrow()
             self.current = None
             self.p.stop()
             self.bar.hide()
@@ -428,6 +495,10 @@ class Player(QWidget):
             self.start((self.index+delta) % len(self.files))
 
     def start(self, i, auto=False):
+        self.cancel_arrow()
+        self.home.hide()
+        self.caption.hide()
+        self.caption.clear()
         self.track_timer.stop()
         self.remember()
         self.index = i
@@ -436,12 +507,10 @@ class Player(QWidget):
         self.resume = 0 if auto else self.settings.value(self.key(), 0, type=int)
         if self.resume:
             self.p.pause()
+            self.repaint()
             if QMessageBox.question(self, "VortexMedia",
                     f"Продолжить с {clock(self.resume)}?\nНет — начать сначала.") != QMessageBox.Yes:
                 self.resume = 0
-        self.home.hide()
-        self.caption.hide()
-        self.caption.clear()
         self.setWindowTitle(self.current.name + " — VortexMedia")
         self.wake()
         if not self.current.is_file():
@@ -467,6 +536,7 @@ class Player(QWidget):
             self.start(self.index+1, auto=True)
 
     def closeEvent(self, event):
+        self.cancel_arrow()
         self.track_timer.stop()
         self.remember()
         self.current = None
@@ -475,15 +545,23 @@ class Player(QWidget):
         self.p.setVideoOutput(None)
         event.accept()
 
-    def tracks(self):
-        if not self.current:
-            return
+    def track_menu(self):
         menu = QMenu(self)
+        menu.setObjectName("tracks")
+        menu.setWindowFlags(menu.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        menu.setAttribute(Qt.WA_TranslucentBackground)
         for label, tracks, active, setter in [
-            ("Звук", self.p.audioTracks(), self.p.activeAudioTrack(), self.p.setActiveAudioTrack),
+            ("Озвучка", self.p.audioTracks(), self.p.activeAudioTrack(), self.p.setActiveAudioTrack),
             ("Субтитры", self.p.subtitleTracks(), self.p.activeSubtitleTrack(), self.subtitle),
         ]:
-            menu.addSection(label)
+            heading = QWidgetAction(menu)
+            title = QLabel(label)
+            title.setObjectName("trackHeading")
+            heading.setDefaultWidget(title)
+            heading.setEnabled(False)
+            menu.addAction(heading)
+            if not tracks:
+                menu.addAction("Нет встроенных дорожек").setEnabled(False)
             for i, data in enumerate(tracks):
                 name = (data.stringValue(QMediaMetaData.Title) or
                         data.stringValue(QMediaMetaData.Language) or "Дорожка")
@@ -491,13 +569,31 @@ class Player(QWidget):
                 a.setCheckable(True)
                 a.setChecked(i == active)
                 a.triggered.connect(lambda _, n=i, fn=setter: fn(n))
-        menu.addAction("Отключить субтитры", lambda: self.subtitle(-1))
+        off = menu.addAction("Отключить субтитры", lambda: self.subtitle(-1))
+        off.setCheckable(True)
+        off.setChecked(not self.external and self.p.activeSubtitleTrack() < 0)
         menu.addAction("Загрузить SRT, ASS, SSA…", self.load_sub)
-        menu.exec(self.bar.mapToGlobal(self.bar.rect().topRight()))
+        return menu
+
+    def tracks(self):
+        if not self.current:
+            return
+        self.cancel_arrow()
+        menu = self.track_menu()
+        size = menu.sizeHint()
+        anchor = self.track_button.mapToGlobal(self.track_button.rect().center())
+        corner = self.bar.mapToGlobal(self.bar.rect().topRight())
+        anchor.setX(min(anchor.x()-size.width()//2, corner.x()-size.width()))
+        anchor.setY(corner.y()-size.height()-8)
+        self.timer.stop()
+        menu.exec(anchor)
         menu.deleteLater()
+        self.wake()
 
     def subtitle(self, i):
         self.external = []
+        self.caption.clear()
+        self.caption.hide()
         # Coalesce changes and let the FFmpeg backend finish pending seeks
         # and audio switches before rebuilding the subtitle decoder.
         self.pending_subtitle = i
@@ -543,9 +639,12 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(filename=folder/"player.log", encoding="utf-8", level=logging.WARNING)
     win = Player()
+    if len(sys.argv) > 1:
+        win.home.hide()
     win.show()
     if len(sys.argv) > 1:
         win.open_path(sys.argv[1])
+        win.home.setVisible(win.current is None)
     return app.exec()
 
 
