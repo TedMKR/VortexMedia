@@ -14,7 +14,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QFrame, QPushButton, QSlider, QMenu,
     QMessageBox, QFileDialog,
 )
-from design import STYLE, LOGO, KeyboardFocus, icon, pix
+from branding import APP_ICON, WORDMARK
+from design import STYLE, KeyboardFocus, icon, pix
 from media import Engine, VIDEO, LISTS, SUBS, OPEN_FILTER, local, open_queue, cues, clock
 
 RATES = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3)
@@ -80,7 +81,7 @@ class Player(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("VortexMedia")
-        self.setWindowIcon(QIcon(pix(LOGO, 96)))
+        self.setWindowIcon(QIcon(pix(APP_ICON, 256)))
         self.setMinimumSize(650, 380)
         self.resize(1050, 630)
         self.setAcceptDrops(True)
@@ -104,27 +105,32 @@ class Player(QWidget):
         self.engine = Engine(self, self.video)
         self.p, self.audio = self.engine.player, self.engine.audio
         self.home = QFrame(self)
-        self.home.setStyleSheet("QFrame {background:qradialgradient(cx:.5,cy:.35,radius:.75,fx:.5,fy:.35,stop:0 #20203d,stop:1 #090a10);} QLabel{background:transparent}")
+        self.home.setObjectName("home")
         layout = QVBoxLayout(self.home)
-        layout.addStretch(4)
+        layout.setContentsMargins(20, 20, 20, 14)
+        layout.setSpacing(0)
+        layout.addStretch(1)
         logo = QLabel()
-        logo.setPixmap(pix(LOGO, 94))
+        logo.setAccessibleName("VortexMedia")
+        wordmark = pix(WORDMARK, 848, 192)
+        wordmark.setDevicePixelRatio(2)
+        logo.setPixmap(wordmark)
         layout.addWidget(logo, alignment=Qt.AlignCenter)
-        title = QLabel("VortexMedia")
-        title.setStyleSheet("font-size:36px;font-weight:700;")
-        layout.addWidget(title, alignment=Qt.AlignCenter)
+        layout.addSpacing(26)
         hint = QLabel("Перетащите сюда видео или плейлист")
-        hint.setStyleSheet("color:#b7b8d1;padding:6px")
+        hint.setObjectName("hint")
         layout.addWidget(hint, alignment=Qt.AlignCenter)
         actions = QHBoxLayout()
+        actions.setSpacing(12)
         actions.addStretch()
         button(actions, "Открыть файл", self.choose, primary=True)
         button(actions, "Плейлист", self.queue)
         actions.addStretch()
-        layout.addSpacing(16)
+        layout.addSpacing(22)
         layout.addLayout(actions)
-        layout.addStretch(5)
+        layout.addStretch(1)
         help_btn = button(layout, "F1   ·   Горячие клавиши", self.help)
+        help_btn.setObjectName("help")
         layout.setAlignment(help_btn, Qt.AlignCenter)
         self.caption = QLabel(self)
         self.caption.setTextFormat(Qt.PlainText)

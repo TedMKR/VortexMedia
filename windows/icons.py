@@ -2,7 +2,8 @@
 from struct import pack
 
 from PySide6.QtCore import QBuffer, QIODevice
-from design import LOGO, pix
+from branding import APP_ICON, VIDEO_ICON
+from design import pix
 
 
 def write_icon(path, svg):
@@ -24,10 +25,5 @@ def write_icon(path, svg):
 
 
 def build_icons(stage):
-    write_icon(stage / "VortexMedia.ico", LOGO)
-    document = """<svg viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
-    <path fill="#222337" stroke="#b7b8d1" stroke-width="3"
-          d="M20 3H59L85 29V85Q85 93 77 93H20Q12 93 12 85V11Q12 3 20 3Z"/>
-    <path fill="#b7b8d1" d="M59 3V23Q59 29 65 29H85Z"/>
-    <g transform="translate(12 20) scale(.72)">""" + LOGO.split(">", 1)[1].removesuffix("</svg>")
-    write_icon(stage / "VortexVideo.ico", document + "</g></svg>")
+    write_icon(stage / "VortexMedia.ico", APP_ICON)
+    write_icon(stage / "VortexVideo.ico", VIDEO_ICON)

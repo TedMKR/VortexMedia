@@ -16,8 +16,8 @@ PATHS = {
 }
 
 
-def pix(svg, size):
-    image = QPixmap(size, size)
+def pix(svg, width, height=None):
+    image = QPixmap(width, height or width)
     image.fill(Qt.transparent)
     from PySide6.QtGui import QPainter
     painter = QPainter(image)
@@ -31,14 +31,6 @@ def icon(name):
     return QIcon(pix(f'''<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
     <path d="{PATHS[name]}" stroke="white" fill="{fill}" stroke-width="1.8"
     stroke-linecap="round" stroke-linejoin="round"/></svg>''', 48))
-
-
-LOGO = """<svg viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
-<defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1">
-<stop stop-color="#55edec"/><stop offset=".48" stop-color="#788cff"/>
-<stop offset="1" stop-color="#bd68fc"/></linearGradient></defs>
-<path fill="url(#a)" fill-rule="evenodd" d="M12 22Q8 8 24 10L84 37Q98 44 85 55L38 87Q26 94 23 78Z M30 30L39 67L68 46Z"/>
-<path fill="#dfdcff" d="M42 43L53 47L44 54Z"/></svg>"""
 
 
 class KeyboardFocus(QObject):
@@ -60,26 +52,41 @@ class KeyboardFocus(QObject):
 
 
 STYLE = """
-QWidget { color:#f5f5ff; font:14px "Segoe UI"; }
-QDialog,QMenu,QListWidget,QMessageBox {background:#161720;}
+QWidget {color:#f7f6fc; font:14px "Segoe UI";}
+QFrame#home {background:#0e0b1e;}
+QFrame#home QLabel {background:transparent;}
+QLabel#hint {color:#b7b9d8; font-size:15px;}
+QDialog,QMenu,QListWidget,QMessageBox {background:#15122a;}
 QFileDialog QAbstractItemView,QFileDialog QComboBox,QFileDialog QLineEdit,
-QFileDialog QHeaderView::section {background:#252635;color:#f5f5ff;}
-QListWidget {border:1px solid #333541;outline:none;}
+QFileDialog QHeaderView::section {background:#211e39;color:#f7f6fc;}
+QMenu {padding:5px;border:1px solid #363152;}
+QListWidget {background:#0e0b1e;border:1px solid #363152;outline:none;}
 QListWidget::item,QMenu::item {padding:9px 16px;}
-QMenu::item:selected,QListWidget::item:selected {background:#5548ac;}
-QPushButton {background:#292b38;border:2px solid transparent;border-radius:10px;padding:8px 14px;}
+QMenu::item:selected,QListWidget::item:selected {background:#393878;}
+QPushButton {background:#262242;border:2px solid transparent;border-radius:10px;padding:8px 14px;}
 QPushButton#tool {background:transparent;padding:0;}
-QPushButton#primary {background:#6958df;}
-QPushButton#primary:hover {background:#8171f5;}
-QPushButton:hover,QPushButton#tool:hover {background:#424355;}
+QPushButton#primary {
+    color:white;
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #672fdb,stop:.52 #4056c3,stop:1 #0b84aa);
+}
+QPushButton#primary:hover {
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #7745f0,stop:.52 #4967dd,stop:1 #0a92b8);
+}
+QFrame#home QPushButton {padding:10px 22px;font-weight:600;border-radius:12px;}
+QPushButton#help {color:#a7b1ff;background:transparent;}
+QPushButton#help:hover {color:white;background:#1e1b38;}
+QPushButton:hover,QPushButton#tool:hover {background:#393665;}
 QPushButton[keyboardFocus="true"],QPushButton#tool[keyboardFocus="true"],
-QPushButton#primary[keyboardFocus="true"] {background:#7969ce;}
-QListWidget:focus {border-color:#9894ab;}
-QFrame#bar {background:rgba(24,25,36,226);border:1px solid #424452;border-radius:16px;}
+QPushButton#primary[keyboardFocus="true"],QPushButton#help[keyboardFocus="true"] {background:#5551bd;color:white;}
+QListWidget:focus {border-color:#a7b1ff;}
+QFrame#bar {background:rgba(14,11,30,226);border:1px solid #3a3658;border-radius:16px;}
 QSlider {min-height:18px;border:2px solid transparent;}
-QSlider::groove:horizontal {height:4px;background:#515264;border-radius:2px;}
-QSlider::sub-page:horizontal {background:#998aff;border-radius:2px;}
-QSlider[keyboardFocus="true"]::groove:horizontal {background:#b5afcc;}
-QSlider[keyboardFocus="true"]::sub-page:horizontal {background:#d8ceff;}
-QSlider::handle:horizontal {width:12px;background:#eeeaff;margin:-4px 0;border-radius:6px;}
+QSlider::groove:horizontal {height:4px;background:#494660;border-radius:2px;}
+QSlider::sub-page:horizontal {
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #7868fc,stop:1 #2ec7ed);
+    border-radius:2px;
+}
+QSlider[keyboardFocus="true"]::groove:horizontal {background:#aaa5c3;}
+QSlider[keyboardFocus="true"]::sub-page:horizontal {background:#dae0ff;}
+QSlider::handle:horizontal {width:12px;background:#f6f5fc;margin:-4px 0;border-radius:6px;}
 """

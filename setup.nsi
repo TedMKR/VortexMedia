@@ -1,6 +1,8 @@
 Target amd64-unicode
 
 Name "VortexMedia"
+Icon "${STAGE}/VortexMedia.ico"
+UninstallIcon "${STAGE}/VortexMedia.ico"
 OutFile "dist/VortexMedia-Setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\VortexMedia"
 RequestExecutionLevel user
