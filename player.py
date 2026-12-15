@@ -89,6 +89,8 @@ class Player(QWidget):
         self.index = -1
         self.current = None
         self.resume = 0
+        self.track_timer = QTimer(self, singleShot=True, interval=180)
+        self.track_timer.timeout.connect(self.apply_subtitle)
         self.scene = QGraphicsScene(self)
         self.video = QGraphicsVideoItem()
         self.scene.addItem(self.video)
@@ -137,7 +139,8 @@ class Player(QWidget):
         self.p.playingChanged.connect(self.playing)
         self.p.errorOccurred.connect(lambda _, msg: self.failed(msg))
         self.shortcuts()
-        QApplication.instance().installEventFilter(self)
+        for widget in [self, *self.findChildren(QWidget)]:
+            widget.installEventFilter(self)
 
     def controls(self):
         self.bar = QFrame(self)
@@ -377,6 +380,7 @@ class Player(QWidget):
             self.start((self.index+delta) % len(self.files))
 
     def start(self, i, auto=False):
+        self.track_timer.stop()
         self.remember()
         self.index = i
         self.current = self.files[i]
@@ -415,12 +419,12 @@ class Player(QWidget):
             self.start(self.index+1, auto=True)
 
     def closeEvent(self, event):
+        self.track_timer.stop()
         self.remember()
         self.current = None
         self.p.stop()
         self.p.setSource(QUrl())
         self.p.setVideoOutput(None)
-        QApplication.instance().removeEventFilter(self)
         event.accept()
 
     def tracks(self):
@@ -446,7 +450,15 @@ class Player(QWidget):
 
     def subtitle(self, i):
         self.external = []
-        self.p.setActiveSubtitleTrack(i)
+        # Coalesce changes and let the FFmpeg backend finish pending seeks
+        # and audio switches before rebuilding the subtitle decoder.
+        self.pending_subtitle = i
+        self.track_timer.start()
+
+    def apply_subtitle(self):
+        if not self.current:
+            return
+        self.p.setActiveSubtitleTrack(self.pending_subtitle)
         self.tick(self.p.position())
 
     def load_sub(self, path=None):
