@@ -181,6 +181,8 @@ class Playback(unittest.TestCase):
         self.wait(lambda: sink.subtitleText() == "Тест" and w.caption.isVisible())
         QTest.qWait(150)
         w.p.pause()
+        # Drain the final videoFrameChanged notification queued by the decoder.
+        self.app.processEvents()
         self.assertEqual(w.caption.text(), "Тест")
         self.assertEqual(sink.videoFrame().subtitleText(), "")
         self.assertLess(w.caption.geometry().bottom(), w.bar.y())
