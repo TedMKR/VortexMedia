@@ -55,6 +55,9 @@ jobs:
       - run: choco install ffmpeg -y --no-progress
       - run: python -m pip install -r requirements.txt
       - name: Test formats and controls
+        # Use the same font metrics, menu style and window flags as the installer.
+        env:
+          QT_QPA_PLATFORM: windows
         run: python -m unittest -v test_formats test_player
       - name: Install, reinstall, play video and uninstall
         run: ./ci/windows.ps1
