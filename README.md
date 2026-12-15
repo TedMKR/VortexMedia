@@ -49,3 +49,19 @@ base-files с текстами лицензий. Запустите ./build_wind
 (PSF, https://www.python.org/) и pysubs2 1.8.0 (MIT, https://pypi.org/project/pysubs2/).
 Тексты лицензий включены в каталог установки. Библиотеки можно заменять
 совместимыми версиями. Программа не загружает обновления автоматически.
+
+## Автоматическая проверка Windows x64
+
+[GitHub Actions](https://github.com/TedMKR/VortexMedia/actions/workflows/windows.yml)
+запускается при отправке изменений в desktop-player и main, для запросов на
+слияние в main и тегов v*. Задание package собирает установщик на Ubuntu.
+Задание windows запускает тесты на Windows Server 2022, проверяет SHA-256,
+тихую установку, повторную установку той же версии, ярлыки, запуск видео
+встроенным интерпретатором и удаление. Скрипт ci/windows.ps1 рассчитан на одноразовую
+машину GitHub Actions.
+
+После успешного запуска скачайте архив VortexMedia-Windows-x64 из раздела
+Artifacts в течение 30 дней. В нём находятся EXE и SHA256SUMS. Промежуточная
+сборка candidate ещё не проверена. Для проверки хеша в PowerShell выполните
+`Get-FileHash .\VortexMedia-Setup-x64.exe`. Проверка на сервере не охватывает
+реальные аудиоустройства, GPU и рабочий стол Windows 10/11.
