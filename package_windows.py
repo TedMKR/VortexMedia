@@ -47,7 +47,7 @@ for path in qt.rglob("*"):
 for d in sorted(qt.rglob("*"), reverse=True):
     if d.is_dir() and not any(d.iterdir()):
         d.rmdir()
-for file in ("branding.py", "controls.py", "design.py", "media.py", "palette.py",
+for file in ("branding.py", "controls.py", "design.py", "media.py", "mini.py", "palette.py",
              "player.py", "playlist.py", "tracks.py", "video.py", "README.md", "LICENSE"):
     shutil.copy(file, stage)
 for license in ("LGPL-2.1", "LGPL-3", "GPL-3"):

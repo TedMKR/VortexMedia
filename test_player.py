@@ -8,9 +8,11 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt, QSettings
-from PySide6.QtWidgets import QApplication, QMessageBox, QFileDialog, QPushButton
+from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton
 from PySide6.QtTest import QTest
 from player import Player, STYLE
+from design import PlayerDialog
+from palette import PANEL_ALPHA
 from playlist import Editor, TrackDelegate
 from media import videos, read_list, save_list, clock, open_queue
 
@@ -128,24 +130,26 @@ class Playback(unittest.TestCase):
         w.files, w.index = [self.file, self.second], 0
         w.queue()
         QTest.qWait(220)
+        def sample(image, panel, y):
+            scale = image.devicePixelRatio()
+            return image.pixelColor(round((panel.x() + 300) * scale), round((panel.y() + y) * scale))
+
         samples = []
         for background in ("black", "white"):
             w.view.setStyleSheet(f"background:{background}; border:none")
             image = w.grab().toImage()
 
-            def sample(panel, y):
-                scale = image.devicePixelRatio()
-                return image.pixelColor(round((panel.x() + 300) * scale),
-                                        round((panel.y() + y) * scale))
-
             # Sample an unselected row and a blank part of the playback bar.
             row = w.editor.list.visualItemRect(w.editor.list.item(1))
-            color = sample(w.editor, w.editor.list.y() + row.center().y())
-            self.assertEqual(color, sample(w.bar, 4))
+            color = sample(image, w.editor, w.editor.list.y() + row.center().y())
+            self.assertEqual(color, sample(image, w.bar, 4))
             samples.append(color)
-        self.assertNotEqual(*samples)
+        self.assertEqual(samples[1].red() - samples[0].red(), 255 - PANEL_ALPHA)
         QTest.mouseClick(w.view.viewport(), Qt.LeftButton)
         self.assertIsNone(w.editor)
+        w.help()
+        image = w.grab().toImage()
+        self.assertEqual(sample(image, w.guide, 4), samples[1])
 
     def test_playlist_overlay(self):
         w = self.w
@@ -202,9 +206,9 @@ class Playback(unittest.TestCase):
 
         def resume(*args):
             self.assertFalse(w.home.isVisible())
-            return QMessageBox.Yes
+            return True
 
-        with patch.object(QMessageBox, "question", side_effect=resume) as ask:
+        with patch.object(PlayerDialog, "resume", side_effect=resume) as ask:
             w.open_path(self.file)
             ask.assert_called_once()
         self.assertFalse(w.home.isVisible())
@@ -284,7 +288,19 @@ class Playback(unittest.TestCase):
         self.assertTrue(w.play.isVisible() and w.timeline.isVisible())
         self.assertLess(w.bar.height(), 70)
         self.assertTrue(w.volume.isHidden())
+        self.assertTrue(w.windowFlags() & Qt.FramelessWindowHint)
+        self.assertTrue(w.menu_button.isHidden() and w.close_button.isVisible())
+        for widget in (w.view.viewport(), w.bar, w.play):
+            QTest.mouseClick(widget, Qt.RightButton)
+            self.assertIsNone(QApplication.activePopupWidget())
+        with patch.object(w, "show_popup") as popup:
+            w.tracks()
+            w.menu()
+            popup.assert_not_called()
         w.screen_button.click()
+        self.assertFalse(w.windowFlags() & Qt.FramelessWindowHint)
+        self.assertTrue(w.menu_button.isVisible() and w.close_button.isHidden())
+        self.assertEqual(w.bar.height(), 96)
         self.assertFalse(w.mini)
         self.assertFalse(w.windowFlags() & Qt.WindowStaysOnTopHint)
         self.assertEqual(w.width(), 680)
@@ -301,6 +317,59 @@ class Playback(unittest.TestCase):
         w.toggle_mini()
         w.escape()
         self.assertTrue(w.windowFlags() & Qt.WindowStaysOnTopHint)
+
+    def test_mini_drag_and_resize(self):
+        from PySide6.QtCore import QPoint, QEvent
+        from PySide6.QtGui import QMouseEvent, QImage
+        from PySide6.QtMultimedia import QVideoFrame
+
+        w = self.w
+        w.current = self.file
+        w.home.hide()
+        view = w.view.viewport()
+
+        def frame(width, height):
+            image = QImage(width, height, QImage.Format_RGB32)
+            image.fill(0)
+            w.video.videoSink().setVideoFrame(QVideoFrame(image))
+
+        def drag(start, delta):
+            QTest.mousePress(view, Qt.LeftButton, pos=start)
+            end = view.mapToGlobal(start + delta)
+            event = QMouseEvent(QEvent.MouseMove, (start + delta).toPointF(), end.toPointF(),
+                                Qt.NoButton, Qt.LeftButton, Qt.NoModifier)
+            QApplication.sendEvent(view, event)
+            QTest.mouseRelease(view, Qt.LeftButton, pos=view.mapFromGlobal(end))
+            self.assertFalse(w.click_timer.isActive())
+
+        frame(320, 180)
+        w.toggle_mini()
+        QTest.qWait(50)
+        original = w.geometry()
+        drag(QPoint(2, 80), QPoint(48, 0))
+        self.assertEqual(w.width(), original.width() - 48)
+        self.assertEqual(w.height(), round(w.width() * 9 / 16))
+        self.assertEqual(w.geometry().right(), original.right())
+        bottom = w.geometry().bottom()
+        drag(QPoint(120, 2), QPoint(0, 18))
+        self.assertEqual(w.width(), original.width() - 80)
+        self.assertEqual(w.height(), round(w.width() * 9 / 16))
+        self.assertEqual(w.geometry().bottom(), bottom)
+        drag(QPoint(2, 2), QPoint(-32, -18))
+        self.assertEqual(w.width(), original.width() - 48)
+        self.assertEqual(w.height(), round(w.width() * 9 / 16))
+        before = w.geometry()
+        offset = QPoint(-30, -24)
+        drag(QPoint(120, 90), offset)
+        self.assertEqual(w.geometry(), before.translated(offset))
+        QTest.mouseClick(view, Qt.LeftButton, pos=QPoint(120, 90))
+        self.assertTrue(w.click_timer.isActive())
+        w.click_timer.stop()
+        for width, height in ((320, 240), (180, 320)):
+            frame(width, height)
+            self.assertEqual(w.height(), round(w.width() * height / width))
+            self.assertTrue(w.screen().availableGeometry().contains(w.geometry()))
+        w.escape()
 
     def test_video_clicks_and_context_menu(self):
         w = self.w
@@ -564,7 +633,7 @@ class Playback(unittest.TestCase):
         self.assertFalse(w.isFullScreen())
         QTest.keyClick(w, Qt.Key_Left, Qt.ControlModifier)
         self.wait(lambda: w.current == self.second and w.p.position()>100)
-        with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes) as ask:
+        with patch.object(PlayerDialog, "resume", return_value=True) as ask:
             w.step(1)
             self.wait(lambda: w.p.position() >= 1450)
             ask.assert_called_once()
@@ -575,22 +644,48 @@ class Playback(unittest.TestCase):
         w = self.w
         menu = w.main_menu()
         rates = menu.findChild(QMenu)
-        for popup in (menu, rates, w.track_menu()):
+        resume = PlayerDialog(w, "VortexMedia", "Продолжить просмотр с 01:30?", confirm=True)
+        warning = PlayerDialog(w, "Видео", "Не удалось открыть файл")
+        for popup in (menu, rates, w.track_menu(), resume, warning):
             self.assertTrue(popup.testAttribute(Qt.WA_TranslucentBackground))
             self.assertTrue(popup.windowFlags() & Qt.FramelessWindowHint)
             self.assertTrue(popup.windowFlags() & Qt.NoDropShadowWindowHint)
             popup.resize(popup.sizeHint())
             image = popup.grab().toImage()
-            self.assertEqual(image.pixelColor(0, 0).alpha(), 0)
+            self.assertTrue(popup.mask().contains(popup.rect().center()))
+            self.assertFalse(popup.mask().contains(popup.rect().bottomRight()))
+            for x in (0, image.width() - 1):
+                for y in (0, image.height() - 1):
+                    self.assertEqual(image.pixelColor(x, y).alpha(), 0)
             edge = image.pixelColor(image.width()//2, 0)
             self.assertEqual(edge, image.pixelColor(image.width()//2, 4))
-            self.assertTrue(0 < edge.alpha() < 255)
+            self.assertEqual(edge.alpha(), PANEL_ALPHA)
         self.assertEqual([a.text() for a in rates.actions() if a.isChecked()], ["1×"])
         next(a for a in rates.actions() if a.text() == "1.5×").trigger()
         self.assertEqual(w.p.playbackRate(), 1.5)
         with patch.object(QFileDialog, "getOpenFileName", return_value=("", "")) as pick:
             next(a for a in menu.actions() if a.text().endswith("Ctrl+O")).trigger()
             pick.assert_called_once()
+
+    def test_dialog_actions(self):
+        from PySide6.QtCore import QTimer
+
+        def click(label):
+            dialog = QApplication.activeModalWidget()
+            if dialog:
+                for button in dialog.findChildren(QPushButton):
+                    if button.text() == label:
+                        button.click()
+                        return
+                dialog.reject()
+
+        for label, expected in (("Продолжить", True), ("С начала", False)):
+            QTimer.singleShot(30, lambda: click(label))
+            self.assertEqual(PlayerDialog.resume(self.w, "01:00"), expected)
+        PlayerDialog.warning(self.w, "Видео", "Ошибка")
+        self.assertIsInstance(QApplication.activeModalWidget(), PlayerDialog)
+        click("ОК")
+        self.assertIsNone(QApplication.activeModalWidget())
 
     def test_button_focus_paint(self):
         from PySide6.QtWidgets import QStyle, QStyleOptionButton, QStyleOptionSlider

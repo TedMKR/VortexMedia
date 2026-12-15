@@ -3,8 +3,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QRect, QEvent, Signal, QSize
 from PySide6.QtGui import QShortcut
 from PySide6.QtWidgets import (QFrame, QLabel, QListWidget, QListWidgetItem, QVBoxLayout,
-    QHBoxLayout, QFileDialog, QMessageBox, QAbstractItemView, QStyledItemDelegate)
-from design import Button, KeyboardFocus, icon
+    QHBoxLayout, QFileDialog, QAbstractItemView, QStyledItemDelegate)
+from design import Button, KeyboardFocus, PlayerDialog, icon
 from media import VIDEO_FILTER, PLAYLIST_FILTER, videos, local, save_list
 
 
@@ -200,7 +200,7 @@ class Editor(QFrame):
         try:
             self.add([local(n) for n in names])
         except ValueError as exc:
-            QMessageBox.warning(self, "Видео", str(exc))
+            PlayerDialog.warning(self, "Видео", str(exc))
 
     def folder(self):
         directory = QFileDialog.getExistingDirectory(self, "Добавить папку", self.directory())
@@ -212,7 +212,7 @@ class Editor(QFrame):
                 raise ValueError("В этой папке нет поддерживаемых видео")
             self.add(paths)
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "Папка", str(exc))
+            PlayerDialog.warning(self, "Папка", str(exc))
 
     def save(self):
         name = QFileDialog.getSaveFileName(self, "Сохранить", "Видео.m3u8", PLAYLIST_FILTER)[0]
@@ -220,4 +220,4 @@ class Editor(QFrame):
             try:
                 save_list(Path(name), self.paths())
             except OSError as exc:
-                QMessageBox.warning(self, "Плейлист", str(exc))
+                PlayerDialog.warning(self, "Плейлист", str(exc))

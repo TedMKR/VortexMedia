@@ -1,9 +1,13 @@
-from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtCore import QEvent, QObject, QRectF, Qt
+from PySide6.QtGui import QIcon, QPainter, QPainterPath, QPixmap, QRegion
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QLabel, QMenu, QPushButton, QStyle, QWidgetAction
+from PySide6.QtWidgets import (
+    QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QStyle, QVBoxLayout, QWidgetAction,
+)
 
 import palette as c
+
+PANEL_RADIUS = 16
 
 PATHS = {
     "play": "M7 4L20 12L7 20Z",
@@ -48,11 +52,76 @@ class Button(QPushButton):
         option.state &= ~QStyle.State_HasFocus
 
 
-class PopupMenu(QMenu):
-    def __init__(self, parent, title=""):
-        super().__init__(title, parent)
+class RoundedWindow:
+    """Clip the native window as well as the styled background on Windows."""
+
+    def setup_panel(self):
         self.setWindowFlags(self.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        path = QPainterPath()
+        # Leave the antialiased edge to Qt, and exclude the rectangular corners
+        # from the native surface even when the menu grows after reading tracks.
+        path.addRoundedRect(QRectF(self.rect()), PANEL_RADIUS - 2, PANEL_RADIUS - 2)
+        self.setMask(QRegion(path.toFillPolygon().toPolygon()))
+
+
+class PlayerDialog(RoundedWindow, QDialog):
+    def __init__(self, parent, title, message, confirm=False):
+        super().__init__(parent)
+        self.setup_panel()
+        self.setWindowTitle(title)
+        self.setMinimumWidth(300)
+        self.setMaximumWidth(480)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        panel = QFrame()
+        panel.setObjectName("playerDialog")
+        outer.addWidget(panel)
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(20, 12, 20, 16)
+        layout.setSpacing(14)
+        heading = QLabel(title)
+        heading.setObjectName("menuHeading")
+        layout.addWidget(heading)
+        body = QLabel()
+        body.setTextFormat(Qt.PlainText)
+        body.setWordWrap(True)
+        body.setText(message)
+        layout.addWidget(body)
+        buttons = QHBoxLayout()
+        layout.addLayout(buttons)
+        buttons.addStretch()
+        if confirm:
+            restart = Button("С начала")
+            restart.clicked.connect(self.reject)
+            buttons.addWidget(restart)
+        accept = Button("Продолжить" if confirm else "ОК")
+        accept.setObjectName("primary")
+        accept.setDefault(True)
+        accept.clicked.connect(self.accept)
+        buttons.addWidget(accept)
+
+    @classmethod
+    def resume(cls, parent, position):
+        dialog = cls(parent, "VortexMedia", f"Продолжить просмотр с {position}?", confirm=True)
+        result = dialog.exec()
+        dialog.deleteLater()
+        return result == QDialog.Accepted
+
+    @classmethod
+    def warning(cls, parent, title, message):
+        dialog = cls(parent, title, message)
+        dialog.setAttribute(Qt.WA_DeleteOnClose)
+        dialog.open()
+
+
+class PopupMenu(RoundedWindow, QMenu):
+    def __init__(self, parent, title=""):
+        super().__init__(title, parent)
+        self.setup_panel()
 
     def heading(self, text):
         action = QWidgetAction(self)
@@ -86,9 +155,10 @@ QWidget {{color:{c.TEXT}; font:14px "Segoe UI";}}
 QFrame#home {{background:{c.BASE};}}
 QFrame#home QLabel {{background:{c.CLEAR};}}
 QLabel#hint {{color:{c.MUTED}; font-size:15px;}}
-QDialog,QMessageBox {{background:{c.DIALOG};}}
 QGraphicsView {{background:{c.BLACK};border:none;}}
-QMenu,QFrame#bar,QFrame#playlistPanel,QFrame#shortcuts {{background:{c.PANEL};border:none;border-radius:16px;}}
+QMenu,QFrame#playerDialog,QFrame#bar,QFrame#playlistPanel,QFrame#shortcuts {{
+    background:{c.PANEL};border:none;border-radius:{PANEL_RADIUS}px;
+}}
 QMenu {{padding:8px;outline:none;}}
 QMenu::item {{padding:8px 22px 8px 18px;border-radius:9px;background:{c.CLEAR};}}
 QMenu::item:selected,QListWidget::item:selected {{background:{c.SELECTED};}}
@@ -127,6 +197,6 @@ QSlider[keyboardFocus="true"]::sub-page:horizontal {{background:{c.ACCENT_HOVER}
 QSlider::handle:horizontal {{width:12px;background:{c.TEXT};margin:-4px 0;border-radius:6px;}}
 QLabel#caption {{background:{c.CAPTION};font-size:21px;padding:5px;border-radius:6px;}}
 QLabel#key {{color:{c.ACCENT};background:{c.TINT};border-radius:6px;padding:3px 7px;font-weight:600;}}
-QFrame#shortcuts QLabel#menuHeading {{padding:0;font-size:17px;}}
+QFrame#shortcuts QLabel#menuHeading,QFrame#playerDialog QLabel#menuHeading {{padding:0;font-size:17px;}}
 QMenu::right-arrow {{image:none;width:0;height:0;}}
 """

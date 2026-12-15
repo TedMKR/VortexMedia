@@ -14,18 +14,18 @@ from PySide6.QtMultimedia import QMediaPlayer, QVideoFrame
 from PySide6.QtWidgets import (
     QApplication, QWidget, QGraphicsView, QGraphicsScene, QGraphicsOpacityEffect,
     QVBoxLayout, QHBoxLayout, QLabel, QFrame, QSlider,
-    QMessageBox, QFileDialog,
+    QFileDialog,
 )
 from controls import SeekBar, ShortcutPanel, Timeline
 from branding import APP_ICON, WORDMARK
-from design import STYLE, Button, KeyboardFocus, PopupMenu, icon, pix
+from design import STYLE, Button, KeyboardFocus, PlayerDialog, PopupMenu, icon, pix
 from media import Engine, VIDEO, LISTS, SUBS, OPEN_FILTER, local, open_queue, cues, clock
+from mini import MiniWindow
 from tracks import TrackMenu, TrackReader
 from video import VideoItem
 
 RATES = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3)
 NORMAL_MINIMUM = QSize(650, 380)
-MINI_MINIMUM = QSize(360, 204)
 
 
 def button(row, text, action, glyph=None, primary=False):
@@ -51,7 +51,7 @@ class Player(QWidget):
         super().__init__()
         self.setWindowTitle("VortexMedia")
         self.setWindowIcon(QIcon(pix(APP_ICON, 256)))
-        self.mini = False
+        self.mini = None
         self.maximized = False
         self.setMinimumSize(NORMAL_MINIMUM)
         self.resize(1050, 630)
@@ -168,6 +168,8 @@ class Player(QWidget):
         self.playlist_button.setCheckable(True)
         self.screen_button = button(row, "На весь экран (F)", self.screen_action, "full")
         self.menu_button = button(row, "Меню", self.menu, "more")
+        self.close_button = button(row, "Закрыть плеер (Ctrl+Q)", self.close, "close")
+        self.close_button.hide()
         self.effect = QGraphicsOpacityEffect(self.bar)
         self.effect.setOpacity(1)
         self.bar.setGraphicsEffect(self.effect)
@@ -198,7 +200,8 @@ class Player(QWidget):
         self.fade.start()
 
     def wake(self):
-        self.view.viewport().unsetCursor()
+        if self.view.viewport().cursor().shape() == Qt.BlankCursor:
+            self.view.viewport().unsetCursor()
         if self.guide.isVisible() and self.bar.isHidden():
             return
         if self.current:
@@ -263,6 +266,8 @@ class Player(QWidget):
             if self.current and self.editor is None and event.type() in (QEvent.KeyPress, QEvent.KeyRelease):
                 if self.arrow_key(event):
                     return True
+            if self.mini and obj is self.view.viewport() and self.mini.handle_mouse(event):
+                return True
             if event.type() == QEvent.MouseButtonPress:
                 if event.button() == Qt.RightButton:
                     self.context_menu(event.globalPosition().toPoint())
@@ -386,28 +391,21 @@ class Player(QWidget):
         self.close_help()
         self.cancel_arrow()
         self.click_timer.stop()
-        self.mini = not self.mini
-        self.layout_mini_controls()
         if self.mini:
-            self.previous_geometry = self.saveGeometry()
-            self.was_pinned = bool(self.windowFlags() & Qt.WindowStaysOnTopHint)
-            area = self.screen().availableGeometry()
-            self.showNormal()
-            self.setMinimumSize(MINI_MINIMUM)
-            self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
-            self.resize(448, 252)
-            self.move(area.right() - self.width() - 24, area.bottom() - self.height() - 64)
+            mini, self.mini = self.mini, None
+            mini.leave()
         else:
-            self.setWindowFlag(Qt.WindowStaysOnTopHint, self.was_pinned)
-            self.setMinimumSize(NORMAL_MINIMUM)
-            self.restoreGeometry(self.previous_geometry)
+            self.mini = MiniWindow(self)
+            self.mini.enter()
+        self.layout_mini_controls()
         self.show()
         self.wake()
 
     def layout_mini_controls(self):
         for control in (self.elapsed, self.total, self.volume, self.previous, self.following,
-                        self.track_button, self.playlist_button):
+                        self.track_button, self.playlist_button, self.menu_button):
             control.setVisible(not self.mini)
+        self.close_button.setVisible(bool(self.mini))
         # Keep the same seek bar (and keyboard focus) in both layouts.
         if self.mini:
             self.time_row.removeWidget(self.timeline)
@@ -495,16 +493,11 @@ class Player(QWidget):
         self.video.quality_menu(menu)
         mini = menu.addAction("Мини-плеер\tCtrl+M", self.toggle_mini)
         mini.setEnabled(bool(self.current))
-        mini.setCheckable(True)
-        mini.setChecked(self.mini)
         pin = menu.addAction("Поверх всех окон\tCtrl+T", self.pin)
         pin.setCheckable(True)
-        pin.setEnabled(not self.mini)
         pin.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
         menu.heading("Плеер")
         menu.addAction("Открыть файл\tCtrl+O", self.choose)
-        if self.mini:
-            menu.addAction("Озвучка и субтитры\tT", self.tracks)
         menu.addAction("Плейлист\tP", self.queue)
         menu.addAction("Горячие клавиши\tF1", self.help)
         if sys.platform == "win32":
@@ -513,6 +506,8 @@ class Player(QWidget):
         return menu
 
     def context_menu(self, point):
+        if self.mini:
+            return
         self.click_timer.stop()
         self.cancel_arrow()
         self.close_queue()
@@ -523,7 +518,8 @@ class Player(QWidget):
         popup.popup(point)
 
     def menu(self):
-        self.show_popup(self.main_menu(), self.menu_button)
+        if not self.mini:
+            self.show_popup(self.main_menu(), self.menu_button)
 
     def choose(self):
         self.close_help()
@@ -565,10 +561,7 @@ class Player(QWidget):
 
     def warn(self, msg):
         logging.error("%s", msg)
-        box = QMessageBox(QMessageBox.Warning, "VortexMedia", msg, parent=self)
-        box.setTextFormat(Qt.PlainText)
-        box.setAttribute(Qt.WA_DeleteOnClose)
-        box.open()
+        PlayerDialog.warning(self, "VortexMedia", msg)
 
     def failed(self, msg):
         if self.current:
@@ -619,8 +612,7 @@ class Player(QWidget):
         if self.resume:
             self.p.pause()
             self.repaint()
-            if QMessageBox.question(self, "VortexMedia",
-                    f"Продолжить с {clock(self.resume)}?\nНет — начать сначала.") != QMessageBox.Yes:
+            if not PlayerDialog.resume(self, clock(self.resume)):
                 self.resume = 0
         self.setWindowTitle(self.current.name + " — VortexMedia")
         self.wake()
@@ -679,8 +671,8 @@ class Player(QWidget):
         return menu
 
     def tracks(self):
-        if self.current:
-            self.show_popup(self.track_menu(), self.menu_button if self.mini else self.track_button)
+        if self.current and not self.mini:
+            self.show_popup(self.track_menu(), self.track_button)
 
     def show_popup(self, menu, trigger):
         self.close_help()
