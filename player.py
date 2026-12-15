@@ -21,7 +21,6 @@ FILTER = "Видео (" + " ".join("*" + x for x in VIDEO) + ")"
 PLAYLIST = "Плейлисты (*.m3u8 *.m3u)"
 RATES = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3)
 HELP = """Ctrl+O    Открыть файл
-Ctrl+Shift+O    Открыть папку
 P    Плейлист     T    Дорожки
 ← / →    Предыдущее / следующее видео
 J / L    Назад / вперёд на 10 секунд
@@ -116,13 +115,12 @@ class Player(QWidget):
         title = QLabel("VortexMedia")
         title.setStyleSheet("font-size:36px;font-weight:700;")
         layout.addWidget(title, alignment=Qt.AlignCenter)
-        hint = QLabel("Перетащите сюда видео, папку или плейлист")
+        hint = QLabel("Перетащите сюда видео или плейлист")
         hint.setStyleSheet("color:#b7b8d1;padding:6px")
         layout.addWidget(hint, alignment=Qt.AlignCenter)
         actions = QHBoxLayout()
         actions.addStretch()
         button(actions, "Открыть файл", self.choose, primary=True)
-        button(actions, "Открыть папку", self.folder)
         button(actions, "Плейлист", self.queue)
         actions.addStretch()
         layout.addSpacing(16)
@@ -164,7 +162,7 @@ class Player(QWidget):
             timeline.addWidget(w)
         row = QHBoxLayout()
         layout.addLayout(row)
-        button(row, "Открыть", self.menu, "folder")
+        button(row, "Открыть файл (Ctrl+O)", self.choose, "file")
         button(row, "Звук (M)", self.mute, "sound")
         self.sound = row.itemAt(1).widget()
         self.volume = Timeline(Qt.Horizontal)
@@ -273,7 +271,7 @@ class Player(QWidget):
     def shortcuts(self):
         for key, fn in {
             "Ctrl+T": self.pin,
-            "Ctrl+O": self.choose, "Ctrl+Shift+O": self.folder, "Ctrl+Q": self.close,
+            "Ctrl+O": self.choose, "Ctrl+Q": self.close,
             "[": lambda: self.change_speed(-1), "]": lambda: self.change_speed(1),
             "0": lambda: self.p.setPlaybackRate(1),
             "Space": self.toggle, "F": self.full, "Esc": self.escape, "M": self.mute,
@@ -342,7 +340,6 @@ class Player(QWidget):
         pin.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
         m.addSeparator()
         for title, fn in [("Открыть файл    Ctrl+O", self.choose),
-                          ("Открыть папку    Ctrl+Shift+O", self.folder),
                           ("Плейлист    P", self.queue), ("Горячие клавиши    F1", self.help),
                           ("Закрыть    Ctrl+Q", self.close)]:
             m.addAction(title, fn)
@@ -354,13 +351,16 @@ class Player(QWidget):
         if name:
             self.open_path(name)
 
-    def folder(self):
-        name = QFileDialog.getExistingDirectory(self, "Открыть папку")
-        if name:
-            self.open_path(name)
-
     def dragEnterEvent(self, e):
-        if e.mimeData().hasUrls() and all(u.isLocalFile() for u in e.mimeData().urls()):
+        urls = e.mimeData().urls()
+        if not urls or not all(u.isLocalFile() for u in urls):
+            return
+        try:
+            path = local(urls[0].toLocalFile())
+        except ValueError:
+            return
+        ext = path.suffix.lower()
+        if (ext in VIDEO or ext in LISTS or (self.current and ext in SUBS)) and path.is_file():
             e.acceptProposedAction()
 
     def dropEvent(self, e):
@@ -372,13 +372,13 @@ class Player(QWidget):
             path = local(name)
             ext = path.suffix.lower()
             i = 0
-            if path.is_dir():
-                files = videos(path)
-            elif ext in LISTS:
+            if not path.is_file():
+                raise ValueError("Выберите доступный видеофайл или плейлист")
+            if ext in LISTS:
                 files = read_list(path)
             elif ext in SUBS and self.current:
                 return self.load_sub(path)
-            elif ext in VIDEO and path.is_file():
+            elif ext in VIDEO:
                 files = videos(path.parent)
                 i = files.index(path)
             else:

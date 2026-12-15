@@ -12,7 +12,7 @@ PATHS = {
     "full": "M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15",
     "tracks": "M3 5H21V19H3Z M7 11H10 M14 11H17 M7 15H17",
     "list": "M4 6H20 M4 12H13 M4 18H13 M17 11L22 15L17 19Z",
-    "folder": "M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z M2 10H22",
+    "file": "M5 2H14L20 8V22H5Z M14 2V8H20 M10 11L15 14L10 17Z",
     "more": "M5 12h1 M12 12h1 M19 12h1",
 }
 
@@ -44,6 +44,8 @@ LOGO = """<svg viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
 STYLE = """
 QWidget { color:#f5f5ff; font:14px "Segoe UI"; }
 QDialog,QMenu,QListWidget,QMessageBox {background:#161720;}
+QFileDialog QAbstractItemView,QFileDialog QComboBox,QFileDialog QLineEdit,
+QFileDialog QHeaderView::section {background:#252635;color:#f5f5ff;}
 QListWidget {border:1px solid #333541;outline:none;}
 QListWidget::item,QMenu::item {padding:9px 16px;}
 QMenu::item:selected,QListWidget::item:selected {background:#5548ac;}

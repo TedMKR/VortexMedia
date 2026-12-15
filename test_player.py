@@ -69,6 +69,38 @@ class Playback(unittest.TestCase):
             read_list(dest)
         self.assertEqual(clock(3601000), "1:00:01")
 
+    def test_mixed_video_navigation(self):
+        from PySide6.QtCore import QMimeData, QPoint, QUrl
+        from PySide6.QtGui import QDragEnterEvent
+        from PySide6.QtWidgets import QFileDialog, QPushButton
+
+        w = self.w
+        self.assertNotIn("Открыть папку", [b.text() for b in w.home.findChildren(QPushButton)])
+        folder = self.folder / "Видео"
+        folder.mkdir()
+        avi = folder / "01 ролик.AVI"
+        webm = folder / "03 ролик.WeBM"
+        (folder / "02 текст.txt").touch()
+        for path, width, codec in [(avi, 320, "mpeg4"), (webm, 352, "libvpx-vp9")]:
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i",
+                            f"testsrc2=size={width}x180:rate=25", "-t", "4",
+                            "-threads", "2", "-c:v", codec, str(path)], check=True)
+        for path, accepted in [(folder, False), (avi, True), (webm, True)]:
+            mime = QMimeData()
+            mime.setUrls([QUrl.fromLocalFile(str(path))])
+            event = QDragEnterEvent(QPoint(), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+            w.dragEnterEvent(event)
+            self.assertEqual(event.isAccepted(), accepted)
+
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(webm), "")):
+            QTest.keyClick(w, Qt.Key_O, Qt.ControlModifier)
+        self.assertEqual(w.files, [avi, webm])
+        self.assertEqual(w.current, webm)
+        self.wait(lambda: w.video.videoSink().videoFrame().width() == 352)
+        QTest.keyClick(w, Qt.Key_Left)
+        self.assertEqual(w.current, avi)
+        self.wait(lambda: w.video.videoSink().videoFrame().width() == 320)
+
     def test_playback(self):
         w = self.w
         w.open_path(self.file)
