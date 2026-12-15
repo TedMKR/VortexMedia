@@ -104,10 +104,21 @@ class Engine(QObject):
         self.player.setAudioOutput(self.audio)
         self.player.setVideoOutput(output)
 
-    def load(self, path):
+        self.pending_position = 0
+        self.player.mediaStatusChanged.connect(self.restore_position)
+
+    def load(self, path, position=0):
+        # stop() can emit LoadedMedia for the previous video.
+        self.pending_position = 0
         self.player.stop()
+        self.pending_position = position
         self.player.setSource(QUrl.fromLocalFile(str(local(path))))
         self.player.play()
+
+    def restore_position(self, status):
+        if status == QMediaPlayer.LoadedMedia and self.pending_position:
+            position, self.pending_position = self.pending_position, 0
+            self.seek(position)
 
     def seek(self, ms):
         self.player.setPosition(max(0, min(ms, self.player.duration())))

@@ -214,6 +214,38 @@ class Playback(unittest.TestCase):
         self.assertFalse(w.home.isVisible())
         self.wait(lambda: w.p.position() >= 1000)
 
+    def test_resume_with_ctrl_arrows(self):
+        from PySide6.QtCore import QTimer
+        w = self.w
+        w.current = self.second
+        w.settings.setValue(w.key(), 3200)
+        w.current = None
+        w.open_path(self.file)
+        self.wait(lambda: w.p.position() > 100)
+        w.engine.seek(2100)
+        self.wait(lambda: w.p.position() >= 2100)
+
+        for key, target, saved in ((Qt.Key_Right, self.second, 3200),
+                                   (Qt.Key_Left, self.file, 2100)):
+            choices = []
+
+            def confirm():
+                dialog = QApplication.activeModalWidget()
+                if isinstance(dialog, PlayerDialog):
+                    choices.append(dialog.windowTitle())
+                    QTest.keyClick(dialog, Qt.Key_Return)
+
+            QTimer.singleShot(60, confirm)
+            QTest.keyClick(w, key, Qt.ControlModifier)
+            self.assertEqual(choices, ["VortexMedia"])
+            self.assertEqual(w.current, target)
+            self.wait(lambda: w.p.isPlaying() and w.p.position() > 100)
+            # Waiting until the saved time alone would also pass from zero.
+            QTest.qWait(180)
+            self.assertGreaterEqual(w.p.position(), saved - 100)
+            self.assertGreaterEqual(w.video.videoSink().videoFrame().startTime(),
+                                    (saved - 200) * 1000)
+
     def test_arrow_keys(self):
         w = self.w
         w.open_path(self.file)

@@ -69,7 +69,6 @@ class Player(QWidget):
         self.click_timer.timeout.connect(self.toggle)
         self.editor = None
         self.current = None
-        self.resume = 0
         self.track_timer = QTimer(self, singleShot=True, interval=180)
         self.track_timer.timeout.connect(self.apply_subtitle)
         self.scene = QGraphicsScene(self)
@@ -608,18 +607,18 @@ class Player(QWidget):
         self.current = self.files[i]
         self.external = []
         self.external_path = None
-        self.resume = 0 if auto else self.settings.value(self.key(), 0, type=int)
-        if self.resume:
+        resume = 0 if auto else self.settings.value(self.key(), 0, type=int)
+        if resume:
             self.p.pause()
             self.repaint()
-            if not PlayerDialog.resume(self, clock(self.resume)):
-                self.resume = 0
+            if not PlayerDialog.resume(self, clock(resume)):
+                resume = 0
         self.setWindowTitle(self.current.name + " — VortexMedia")
         self.wake()
         if not self.current.is_file():
             return self.failed("Файл недоступен")
         self.track_reader.load(self.current)
-        self.engine.load(self.current)
+        self.engine.load(self.current, resume)
 
     def status(self, status):
         if not self.current:
@@ -627,9 +626,6 @@ class Player(QWidget):
         if status == QMediaPlayer.LoadedMedia:
             if not self.p.hasVideo():
                 return self.failed("Нет поддерживаемой видеодорожки")
-            if self.resume:
-                self.engine.seek(self.resume)
-                self.resume = 0
         elif status == QMediaPlayer.EndOfMedia:
             self.settings.remove(self.key())
             if self.index+1 < len(self.files):
