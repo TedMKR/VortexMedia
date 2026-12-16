@@ -9,9 +9,8 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
 from PySide6.QtTest import QTest
-from PySide6.QtMultimedia import QVideoSink, QMediaPlayer
-from PySide6.QtCore import QUrl
-from media import Engine
+from PySide6.QtMultimedia import QVideoSink
+from vortexmedia.engine import Engine
 
 
 class Formats(unittest.TestCase):
@@ -36,11 +35,9 @@ class Formats(unittest.TestCase):
                         until = time.monotonic()+4
                         while not sink.videoFrame().isValid() and time.monotonic() < until:
                             QTest.qWait(25)
-                        self.assertEqual(engine.player.error(), QMediaPlayer.NoError)
+                        self.assertEqual(engine.error_message(), "")
                         self.assertEqual(sink.videoFrame().width(), 320)
                     finally:
-                        engine.player.stop()
-                        engine.player.setSource(QUrl())
-                        engine.player.setVideoOutput(None)
+                        engine.close()
                         engine.deleteLater()
                         QTest.qWait(20)

@@ -8,7 +8,7 @@ import subprocess
 stage = Path(os.environ["STAGE"])
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
-from media import VIDEO
+from vortexmedia.media import VIDEO
 from windows.icons import build_icons
 
 app = QApplication([])
@@ -47,8 +47,9 @@ for path in qt.rglob("*"):
 for d in sorted(qt.rglob("*"), reverse=True):
     if d.is_dir() and not any(d.iterdir()):
         d.rmdir()
-for file in ("branding.py", "controls.py", "design.py", "localization.py", "media.py", "mini.py", "palette.py",
-             "player.py", "playlist.py", "tracks.py", "video.py", "README.md", "LICENSE"):
+shutil.copytree("src/vortexmedia", stage / "src/vortexmedia",
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+for file in ("player.py", "README.md", "LICENSE"):
     shutil.copy(file, stage)
 for license in ("LGPL-2.1", "LGPL-3", "GPL-3"):
     shutil.copy(Path("/usr/share/common-licenses")/license, stage)

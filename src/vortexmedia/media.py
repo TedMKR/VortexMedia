@@ -3,11 +3,7 @@ from pathlib import Path
 import os
 import tempfile
 
-import pysubs2
-from localization import tr
-from PySide6.QtCore import QObject, QUrl
-from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
-
+from .localization import tr
 VIDEO = ".mp4 .mov .avi .mkv .webm .wmv .flv .mpg .mpeg .m4v".split()
 LISTS = [".m3u", ".m3u8"]
 SUBS = [".ass", ".ssa", ".srt"]
@@ -90,43 +86,7 @@ def save_list(path, files):
         Path(tmp.name).unlink(missing_ok=True)
 
 
-def cues(path):
-    try:
-        data = pysubs2.load(str(path), encoding="utf-8-sig")
-    except UnicodeDecodeError:
-        data = pysubs2.load(str(path), encoding="cp1251")
-    return sorted((e.start, e.end, e.plaintext) for e in data if not e.is_comment)
-
-
 def clock(ms):
     minutes, seconds = divmod(max(0, ms) // 1000, 60)
     hours, minutes = divmod(minutes, 60)
     return (f"{hours}:" if hours else "") + f"{minutes:02}:{seconds:02}"
-
-
-class Engine(QObject):
-    def __init__(self, parent, output):
-        super().__init__(parent)
-        self.player = QMediaPlayer(self)
-        self.audio = QAudioOutput(self)
-        self.player.setAudioOutput(self.audio)
-        self.player.setVideoOutput(output)
-
-        self.pending_position = 0
-        self.player.mediaStatusChanged.connect(self.restore_position)
-
-    def load(self, path, position=0):
-        # stop() can emit LoadedMedia for the previous video.
-        self.pending_position = 0
-        self.player.stop()
-        self.pending_position = position
-        self.player.setSource(QUrl.fromLocalFile(str(local(path))))
-        self.player.play()
-
-    def restore_position(self, status):
-        if status == QMediaPlayer.LoadedMedia and self.pending_position:
-            position, self.pending_position = self.pending_position, 0
-            self.seek(position)
-
-    def seek(self, ms):
-        self.player.setPosition(max(0, min(ms, self.player.duration())))

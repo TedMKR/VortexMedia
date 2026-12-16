@@ -1,10 +1,10 @@
 """Video presentation. Resolution limits apply only to the displayed picture."""
-from localization import tr
+from .localization import tr
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 
-from design import PopupMenu
+from .design import PopupMenu
 
 QUALITY_HEIGHTS = (4320, 2160, 1440, 1080, 720, 480, 360, 240, 144)
 

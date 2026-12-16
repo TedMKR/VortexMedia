@@ -10,11 +10,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt, QSettings
 from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton
 from PySide6.QtTest import QTest
-from player import Player, STYLE
-from design import PlayerDialog
-from palette import PANEL_ALPHA
-from playlist import Editor, TrackDelegate
-from media import videos, read_list, save_list, clock, open_queue
+from vortexmedia.storage import Storage, media_key
+from vortexmedia.main_window import Player, STYLE
+from vortexmedia.design import PlayerDialog
+from vortexmedia.palette import PANEL_ALPHA
+from vortexmedia.playlist import Editor, TrackDelegate
+from vortexmedia.media import videos, read_list, save_list, clock, open_queue
 
 
 class Playback(unittest.TestCase):
@@ -40,9 +41,9 @@ class Playback(unittest.TestCase):
         cls.tmp.cleanup()
 
     def setUp(self):
-        self.w = Player()
-        self.w.settings = QSettings(str(self.folder/"test.ini"), QSettings.IniFormat)
-        self.w.settings.clear()
+        profile = self.folder / self._testMethodName
+        settings = QSettings(str(profile / "test.ini"), QSettings.IniFormat)
+        self.w = Player(Storage(settings, profile))
         self.w.show()
         self.w.activateWindow()
         QTest.qWait(60)
@@ -60,15 +61,15 @@ class Playback(unittest.TestCase):
 
     def test_interface_languages(self):
         from PySide6.QtWidgets import QMenu
-        from localization import language, set_language
-        from media import open_filter
+        from vortexmedia.localization import language, set_language
+        from vortexmedia.media import open_filter
 
         self.addCleanup(set_language, "ru")
         w = self.w
         w.open_path(self.file)
-        self.wait(lambda: w.p.position() > 100)
-        w.p.pause()
-        position = w.p.position()
+        self.wait(lambda: w.engine.position() > 100)
+        w.engine.pause()
+        position = w.engine.position()
         for code, name, menu, playlist, shortcuts, subtitles, videos in (
             ("en", "English", "Menu", "Playlist", "Keyboard shortcuts", "Load subtitles…", "Videos"),
             ("zh_CN", "简体中文", "菜单", "播放列表", "快捷键", "加载字幕…", "视频"),
@@ -88,9 +89,9 @@ class Playback(unittest.TestCase):
             w.queue()
             self.assertEqual(w.editor.accessibleName(), playlist)
             w.close_queue()
-            self.assertEqual(w.current, self.file)
-            self.assertFalse(w.p.isPlaying())
-            self.assertEqual(w.p.position(), position)
+            self.assertEqual(w.session.current, self.file)
+            self.assertFalse(w.engine.is_playing())
+            self.assertEqual(w.engine.position(), position)
             popup = w.main_menu()
             self.assertTrue(any(a.isChecked() and a.text() == name
                                 for m in popup.findChildren(QMenu) for a in m.actions()))
@@ -128,6 +129,7 @@ class Playback(unittest.TestCase):
         with patch.object(QFileDialog, "getExistingDirectory", return_value=str(self.folder)) as pick:
             editor.folder()
             pick.assert_called_once_with(editor, "Добавить папку", "")
+        self.wait(lambda: bool(editor.paths()))
         self.assertEqual(editor.paths(), [self.file, self.second])
         with patch.object(QFileDialog, "getExistingDirectory", return_value=""):
             editor.folder()
@@ -138,7 +140,7 @@ class Playback(unittest.TestCase):
         self.assertEqual(editor.list.count(), 3)
 
     def test_playlist_controls(self):
-        self.w.files, self.w.index = [self.file, self.second], 0
+        self.w.session.files, self.w.session.index = [self.file, self.second], 0
         self.w.queue()
         editor = self.w.editor
         QTest.qWait(60)
@@ -163,8 +165,8 @@ class Playback(unittest.TestCase):
 
     def test_playlist_transparency(self):
         w = self.w
-        w.current = self.file
-        w.files, w.index = [self.file, self.second], 0
+        w.session.current = self.file
+        w.session.files, w.session.index = [self.file, self.second], 0
         w.queue()
         QTest.qWait(220)
         def sample(image, panel, y):
@@ -191,8 +193,8 @@ class Playback(unittest.TestCase):
     def test_playlist_overlay(self):
         w = self.w
         w.open_path(self.file)
-        self.wait(lambda: w.p.position() > 100)
-        w.files, w.index = [self.file, self.second] * 30, 30
+        self.wait(lambda: w.engine.position() > 100)
+        w.session.files, w.session.index = [self.file, self.second] * 30, 30
         w.playlist_button.click()
         editor = w.editor
         self.assertFalse(editor.isWindow())
@@ -224,7 +226,7 @@ class Playback(unittest.TestCase):
         QTest.keyClick(w.editor.list, Qt.Key_Down)
         QTest.keyClick(w.editor.list, Qt.Key_Return)
         self.assertIsNone(w.editor)
-        self.assertEqual(w.current, self.second)
+        self.assertEqual(w.session.current, self.second)
 
     def test_hide_home_during_dialogs(self):
         w = self.w
@@ -237,9 +239,9 @@ class Playback(unittest.TestCase):
             w.choose()
             self.assertIn("*.m3u8", pick.call_args.args[3])
         self.assertTrue(w.home.isVisible())
-        w.current = self.file
-        w.settings.setValue(w.key(), 1000)
-        w.current = None
+        w.session.current = self.file
+        w.settings.setValue("positions/" + media_key(w.session.current), 1000)
+        w.session.current = None
 
         def resume(*args):
             self.assertFalse(w.home.isVisible())
@@ -247,20 +249,21 @@ class Playback(unittest.TestCase):
 
         with patch.object(PlayerDialog, "resume", side_effect=resume) as ask:
             w.open_path(self.file)
+            self.wait(lambda: ask.called)
             ask.assert_called_once()
         self.assertFalse(w.home.isVisible())
-        self.wait(lambda: w.p.position() >= 1000)
+        self.wait(lambda: w.engine.position() >= 1000)
 
     def test_resume_with_ctrl_arrows(self):
         from PySide6.QtCore import QTimer
         w = self.w
-        w.current = self.second
-        w.settings.setValue(w.key(), 3200)
-        w.current = None
+        w.session.current = self.second
+        w.settings.setValue("positions/" + media_key(w.session.current), 3200)
+        w.session.current = None
         w.open_path(self.file)
-        self.wait(lambda: w.p.position() > 100)
+        self.wait(lambda: w.engine.position() > 100)
         w.engine.seek(2100)
-        self.wait(lambda: w.p.position() >= 2100)
+        self.wait(lambda: w.engine.position() >= 2100)
 
         for key, target, saved in ((Qt.Key_Right, self.second, 3200),
                                    (Qt.Key_Left, self.file, 2100)):
@@ -275,36 +278,36 @@ class Playback(unittest.TestCase):
             QTimer.singleShot(60, confirm)
             QTest.keyClick(w, key, Qt.ControlModifier)
             self.assertEqual(choices, ["VortexMedia"])
-            self.assertEqual(w.current, target)
-            self.wait(lambda: w.p.isPlaying() and w.p.position() > 100)
+            self.assertEqual(w.session.current, target)
+            self.wait(lambda: w.engine.is_playing() and w.engine.position() > 100)
             # Waiting until the saved time alone would also pass from zero.
             QTest.qWait(180)
-            self.assertGreaterEqual(w.p.position(), saved - 100)
+            self.assertGreaterEqual(w.engine.position(), saved - 100)
             self.assertGreaterEqual(w.video.videoSink().videoFrame().startTime(),
                                     (saved - 200) * 1000)
 
     def test_arrow_keys(self):
         w = self.w
         w.open_path(self.file)
-        self.wait(lambda: w.p.position() > 100)
-        w.p.pause()
+        self.wait(lambda: w.engine.position() > 100)
+        w.engine.pause()
         w.timeline.setFocus()
         w.mute()
         QTest.keyClick(w.timeline, Qt.Key_Up)
-        self.assertFalse(w.audio.isMuted())
+        self.assertFalse(w.engine.muted())
         self.assertEqual(w.volume.value(), 85)
         QTest.keyClick(w.volume, Qt.Key_Down)
         self.assertEqual(w.volume.value(), 80)
         for key, direction in [(Qt.Key_Right, 1), (Qt.Key_Left, -1)]:
-            before = w.p.position()
+            before = w.engine.position()
             QTest.keyPress(w.timeline, key)
             QTest.qWait(690)
             QTest.keyRelease(w.timeline, key)
-            self.assertGreater((w.p.position()-before)*direction, 3000)
+            self.assertGreater((w.engine.position()-before)*direction, 3000)
             self.assertFalse(w.seek_timer.isActive())
-            self.assertEqual(w.current, self.file)
+            self.assertEqual(w.session.current, self.file)
         QTest.keyClick(w.timeline, Qt.Key_Right, Qt.ControlModifier)
-        self.assertEqual(w.current, self.second)
+        self.assertEqual(w.session.current, self.second)
 
     def test_seek_and_scrub(self):
         from PySide6.QtCore import QPoint
@@ -316,40 +319,40 @@ class Playback(unittest.TestCase):
                         "testsrc2=size=320x180:rate=20", "-t", "30", "-c:v", "libx264",
                         "-preset", "ultrafast", "-g", "20", str(video)], check=True)
         w.open_path(video)
-        self.wait(lambda: w.p.position() > 100)
-        w.p.pause()
+        self.wait(lambda: w.engine.position() > 100)
+        w.engine.pause()
         w.engine.seek(1000)
         QTest.keyClick(w, Qt.Key_Right)
-        self.assertAlmostEqual(w.p.position(), 6000, delta=100)
+        self.assertAlmostEqual(w.engine.position(), 6000, delta=100)
         QTest.keyClick(w, Qt.Key_Left)
-        self.assertAlmostEqual(w.p.position(), 1000, delta=100)
+        self.assertAlmostEqual(w.engine.position(), 1000, delta=100)
         QTest.keyPress(w, Qt.Key_Right)
         QTest.qWait(650)
         QTest.keyRelease(w, Qt.Key_Right)
-        self.assertGreater(w.p.position(), 10500)
+        self.assertGreater(w.engine.position(), 10500)
         self.assertFalse(w.seek_timer.isActive())
-        self.assertEqual(w.current, video)
+        self.assertEqual(w.session.current, video)
         slider = w.timeline
         sink = w.video.videoSink()
         for playing in (False, True):
             if playing:
-                w.p.play()
+                w.engine.play()
             QTest.mousePress(slider, Qt.LeftButton, pos=QPoint(slider.width()//4, 10))
             self.wait(lambda: abs(sink.videoFrame().startTime()/1000 - 7500) < 500)
-            self.assertFalse(w.p.isPlaying())
+            self.assertFalse(w.engine.is_playing())
             self.assertTrue(slider.isSliderDown())
             QTest.mouseMove(slider, QPoint(slider.width()//2, 10))
             self.wait(lambda: abs(sink.videoFrame().startTime()/1000 - 15000) < 500)
             QTest.mouseRelease(slider, Qt.LeftButton, pos=QPoint(slider.width()//2, 10))
-            self.assertEqual(w.p.isPlaying(), playing)
-            self.assertAlmostEqual(w.p.position(), 15000, delta=250)
+            self.assertEqual(w.engine.is_playing(), playing)
+            self.assertAlmostEqual(w.engine.position(), 15000, delta=250)
 
     def test_mini_and_guide(self):
         w = self.w
         w.resize(680, 390)
         w.open_path(self.file)
-        self.wait(lambda: w.p.position() > 100)
-        w.p.pause()
+        self.wait(lambda: w.engine.position() > 100)
+        w.engine.pause()
         QTest.keyClick(w, Qt.Key_M, Qt.ControlModifier)
         self.assertTrue(w.mini)
         self.assertTrue(w.windowFlags() & Qt.WindowStaysOnTopHint)
@@ -374,7 +377,7 @@ class Playback(unittest.TestCase):
         self.assertFalse(w.windowFlags() & Qt.WindowStaysOnTopHint)
         self.assertEqual(w.width(), 680)
         self.assertTrue(w.volume.isVisible())
-        self.assertFalse(w.p.isPlaying())
+        self.assertFalse(w.engine.is_playing())
         QTest.keyClick(w, Qt.Key_F1)
         self.assertTrue(w.guide.isVisible())
         self.assertTrue(w.rect().contains(w.guide.geometry()))
@@ -393,7 +396,7 @@ class Playback(unittest.TestCase):
         from PySide6.QtMultimedia import QVideoFrame
 
         w = self.w
-        w.current = self.file
+        w.session.current = self.file
         w.home.hide()
         view = w.view.viewport()
 
@@ -443,19 +446,19 @@ class Playback(unittest.TestCase):
     def test_video_clicks_and_context_menu(self):
         w = self.w
         w.open_path(self.file)
-        self.wait(lambda: w.p.position() > 100)
+        self.wait(lambda: w.engine.position() > 100)
         view = w.view.viewport()
         QTest.mouseClick(view, Qt.LeftButton)
-        self.wait(lambda: not w.p.isPlaying())
+        self.wait(lambda: not w.engine.is_playing())
         QTest.mouseClick(w.sound, Qt.LeftButton)
         self.assertFalse(w.click_timer.isActive())
         QTest.mouseClick(view, Qt.LeftButton)
-        self.wait(w.p.isPlaying)
+        self.wait(w.engine.is_playing)
         QTest.mouseDClick(view, Qt.LeftButton)
         self.assertTrue(w.isFullScreen())
         self.assertFalse(w.click_timer.isActive())
         w.escape()
-        w.p.pause()
+        w.engine.pause()
         for widget in (view, w.bar, w.timeline, w.play):
             QTest.mouseClick(widget, Qt.RightButton)
             popup = QApplication.activePopupWidget()
@@ -463,7 +466,7 @@ class Playback(unittest.TestCase):
             self.assertTrue(any(a.text().endswith("Ctrl+O") for a in popup.actions()))
             popup.close()
             QTest.qWait(20)
-            self.assertFalse(w.p.isPlaying())
+            self.assertFalse(w.engine.is_playing())
 
     def test_display_quality(self):
         from PySide6.QtWidgets import QMenu
@@ -475,8 +478,8 @@ class Playback(unittest.TestCase):
                         "-preset", "ultrafast", str(video)], check=True)
         w = self.w
         w.open_path(video)
-        self.wait(lambda: w.p.position() > 100 and w.video.nativeSize().height() == 720)
-        w.p.pause()
+        self.wait(lambda: w.engine.position() > 100 and w.video.nativeSize().height() == 720)
+        w.engine.pause()
         QTest.qWait(100)
         menu = w.main_menu()
         quality = next(m for m in menu.findChildren(QMenu) if "Качество" in m.title())
@@ -545,8 +548,8 @@ class Playback(unittest.TestCase):
             str(clip)], check=True)
         w = self.w
         w.open_path(clip)
-        self.wait(lambda: w.p.position() > 100)
-        w.p.pause()
+        self.wait(lambda: w.engine.position() > 100)
+        w.engine.pause()
         menu = w.track_menu()
         if w.track_reader.details is None:
             loop = QEventLoop()
@@ -560,12 +563,13 @@ class Playback(unittest.TestCase):
         sub = labels["2. SDH · Английский\tSubRip"]
         self.assertLess(menu.sizeHint().width(), w.bar.width())
         second.trigger()
-        self.assertEqual(w.p.activeAudioTrack(), 1)
+        self.assertEqual(w.engine.audio_track(), 1)
         sub.trigger()
-        self.wait(lambda: w.p.activeSubtitleTrack() == 1)
+        self.wait(lambda: w.engine.subtitle_track() == 1)
         w.open_path(self.second)
+        self.wait(lambda: w.session.current == self.second)
         self.assertIsNone(w.track_reader.details)
-        self.assertIsNone(w.external_path)
+        self.assertIsNone(w.session.external_path)
 
     def test_long_track_name(self):
         self.w.resize(650, 380)
@@ -580,7 +584,7 @@ class Playback(unittest.TestCase):
 
     def test_missing_track_fields(self):
         from PySide6.QtMultimedia import QMediaMetaData as Key
-        from tracks import track_label
+        from vortexmedia.tracks import track_label
         data = Key()
         self.assertEqual(track_label(data, None, False), ("Дорожка", ""))
         data.insert(Key.Title, "Перевод\tс\nпробелами")
@@ -591,7 +595,7 @@ class Playback(unittest.TestCase):
 
     def test_matroska_bitrate_tag(self):
         from PySide6.QtMultimedia import QMediaMetaData
-        from tracks import read_tracks, track_label
+        from vortexmedia.tracks import read_tracks, track_label
         folder = self.folder / "AAC"
         folder.mkdir()
         clip = folder / "tagged.mkv"
@@ -606,32 +610,33 @@ class Playback(unittest.TestCase):
         from PySide6.QtWidgets import QLabel
         w = self.w
         w.open_path(self.file)
-        self.wait(lambda: w.p.position() > 100)
+        self.wait(lambda: w.engine.position() > 100)
         menu = w.track_menu()
         self.assertTrue(menu.testAttribute(Qt.WA_TranslucentBackground))
         self.assertEqual([x.text() for x in menu.findChildren(QLabel, "menuHeading")],
                          ["Озвучка", "Субтитры"])
-        w.subtitle(0)
+        w.playback.subtitle(0)
         sink = w.video.videoSink()
         self.wait(lambda: sink.subtitleText() == "Тест" and w.caption.isVisible())
         QTest.qWait(150)
-        w.p.pause()
+        w.engine.pause()
         # Drain the final videoFrameChanged notification queued by the decoder.
         self.app.processEvents()
         self.assertEqual(w.caption.text(), "Тест")
         self.assertEqual(sink.videoFrame().subtitleText(), "")
         self.assertLess(w.caption.geometry().bottom(), w.bar.y())
         w.load_sub(self.sub)
-        self.wait(lambda: w.p.activeSubtitleTrack() == -1)
+        self.wait(lambda: w.engine.subtitle_track() == -1)
         self.assertTrue(w.caption.isVisible())
         self.assertEqual(sink.videoFrame().subtitleText(), "")
         self.assertEqual(w.caption.text(), "Тест")
         menu = w.track_menu()
         external = next(a for a in menu.actions() if a.text() == "test.srt\tВнешние")
         self.assertTrue(external.isChecked())
-        w.subtitle(-1)
+        w.playback.subtitle(-1)
         self.assertFalse(w.caption.isVisible())
         external.trigger()
+        self.wait(lambda: w.caption.isVisible())
         self.assertEqual(w.caption.text(), "Тест")
 
     def test_toolbar(self):
@@ -644,7 +649,7 @@ class Playback(unittest.TestCase):
         self.assertLessEqual(abs(w.play.mapTo(w.bar, w.play.rect().center()).x()
                                  - w.bar.rect().center().x()), 1)
         QTest.mouseClick(w.sound, Qt.LeftButton)
-        self.assertTrue(w.audio.isMuted())
+        self.assertTrue(w.engine.muted())
 
     def test_play_button_at_fractional_scale(self):
         from PySide6.QtCore import QPoint
@@ -689,43 +694,44 @@ class Playback(unittest.TestCase):
 
         with patch.object(QFileDialog, "getOpenFileName", return_value=(str(webm), "")):
             QTest.keyClick(w, Qt.Key_O, Qt.ControlModifier)
-        self.assertEqual(w.files, [avi, webm])
-        self.assertEqual(w.current, webm)
+        self.wait(lambda: w.session.current == webm)
+        self.assertEqual(w.session.files, [avi, webm])
+        self.assertEqual(w.session.current, webm)
         self.wait(lambda: w.video.videoSink().videoFrame().width() == 352)
         QTest.keyClick(w, Qt.Key_Left, Qt.ControlModifier)
-        self.assertEqual(w.current, avi)
+        self.assertEqual(w.session.current, avi)
         self.wait(lambda: w.video.videoSink().videoFrame().width() == 320)
 
     def test_playback(self):
         w = self.w
         w.open_path(self.file)
-        self.wait(lambda: w.video.videoSink().videoFrame().isValid() and w.p.position()>150)
-        self.assertEqual(len(w.p.audioTracks()), 2)
-        self.assertEqual(len(w.p.subtitleTracks()), 1)
+        self.wait(lambda: w.video.videoSink().videoFrame().isValid() and w.engine.position()>150)
+        self.assertEqual(len(w.engine.audio_tracks()), 2)
+        self.assertEqual(len(w.engine.subtitle_tracks()), 1)
         QTest.keyClick(w, Qt.Key_Space)
-        self.assertFalse(w.p.isPlaying())
+        self.assertFalse(w.engine.is_playing())
         w.engine.seek(1500)
-        w.p.setActiveAudioTrack(1)
-        w.subtitle(0)
-        self.assertEqual(w.p.activeAudioTrack(), 1)
-        self.wait(lambda: w.p.activeSubtitleTrack() == 0)
+        w.engine.select_audio_track(1)
+        w.playback.subtitle(0)
+        self.assertEqual(w.engine.audio_track(), 1)
+        self.wait(lambda: w.engine.subtitle_track() == 0)
         w.load_sub(self.sub)
-        self.wait(lambda: w.p.activeSubtitleTrack() == -1)
+        self.wait(lambda: w.engine.subtitle_track() == -1)
         self.assertEqual(w.caption.text(), "Тест")
-        self.assertAlmostEqual(w.p.position(), 1500, delta=100)
+        self.assertAlmostEqual(w.engine.position(), 1500, delta=100)
         QTest.keyClick(w, Qt.Key_M)
-        self.assertTrue(w.audio.isMuted())
+        self.assertTrue(w.engine.muted())
         QTest.keyClick(w, Qt.Key_F)
         self.assertTrue(w.isFullScreen())
         QTest.keyClick(w, Qt.Key_Escape)
         self.assertFalse(w.isFullScreen())
         QTest.keyClick(w, Qt.Key_Left, Qt.ControlModifier)
-        self.wait(lambda: w.current == self.second and w.p.position()>100)
+        self.wait(lambda: w.session.current == self.second and w.engine.position()>100)
         with patch.object(PlayerDialog, "resume", return_value=True) as ask:
-            w.step(1)
-            self.wait(lambda: w.p.position() >= 1450)
+            w.playback.step(1)
+            self.wait(lambda: w.engine.position() >= 1450)
             ask.assert_called_once()
-        self.assertEqual(w.current, self.file)
+        self.assertEqual(w.session.current, self.file)
 
     def test_popup_style_and_actions(self):
         from PySide6.QtWidgets import QMenu
@@ -750,7 +756,7 @@ class Playback(unittest.TestCase):
             self.assertEqual(edge.alpha(), PANEL_ALPHA)
         self.assertEqual([a.text() for a in rates.actions() if a.isChecked()], ["1×"])
         next(a for a in rates.actions() if a.text() == "1.5×").trigger()
-        self.assertEqual(w.p.playbackRate(), 1.5)
+        self.assertEqual(w.engine.speed(), 1.5)
         with patch.object(QFileDialog, "getOpenFileName", return_value=("", "")) as pick:
             next(a for a in menu.actions() if a.text().endswith("Ctrl+O")).trigger()
             pick.assert_called_once()
@@ -812,11 +818,11 @@ class Playback(unittest.TestCase):
         from PySide6.QtCore import QPoint, QPointF
         w = self.w
         w.open_path(self.file)
-        self.wait(lambda: w.p.position() > 100)
+        self.wait(lambda: w.engine.position() > 100)
         QTest.keyClick(w, Qt.Key_BracketRight)
-        self.assertEqual(w.p.playbackRate(), 1.25)
+        self.assertEqual(w.engine.speed(), 1.25)
         QTest.keyClick(w, Qt.Key_0)
-        self.assertEqual(w.p.playbackRate(), 1)
+        self.assertEqual(w.engine.speed(), 1)
         for delta in (60, 60):
             wheel = QWheelEvent(QPointF(), QPointF(), QPoint(), QPoint(0, delta),
                                 Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
@@ -830,22 +836,22 @@ class Playback(unittest.TestCase):
 
     def test_idle_sleep_follows_playback(self):
         w = self.w
-        with patch("player.keep_awake") as request:
+        with patch("vortexmedia.main_window.keep_awake") as request:
             w.open_path(self.second)
-            self.wait(lambda: w.p.position() > 100)
+            self.wait(lambda: w.engine.position() > 100)
             request.assert_called_with(True)
             w.toggle_mini()
             request.assert_called_with(True)
-            w.p.pause()
+            w.engine.pause()
             request.assert_called_with(False)
-            w.p.play()
-            self.wait(w.p.isPlaying)
+            w.engine.play()
+            self.wait(w.engine.is_playing)
             request.assert_called_with(True)
             w.engine.seek(4700)
-            self.wait(lambda: not w.p.isPlaying())
+            self.wait(lambda: not w.engine.is_playing())
             request.assert_called_with(False)
-            w.p.play()
-            self.wait(w.p.isPlaying)
+            w.engine.play()
+            self.wait(w.engine.is_playing)
             request.assert_called_with(True)
             w.close()
             request.assert_called_with(False)
@@ -853,9 +859,9 @@ class Playback(unittest.TestCase):
     def test_end(self):
         w = self.w
         w.open_path(self.file)
-        self.wait(lambda: w.p.position()>100)
+        self.wait(lambda: w.engine.position()>100)
         w.engine.seek(4700)
-        self.wait(lambda: w.current == self.second and w.p.position()>0)
+        self.wait(lambda: w.session.current == self.second and w.engine.position()>0)
         self.wait(lambda: w.bar.isHidden())
         self.assertEqual(w.view.viewport().cursor().shape(), Qt.BlankCursor)
         w.wake()
@@ -869,7 +875,7 @@ class Playback(unittest.TestCase):
                 self.w.open_path(bad)
                 self.wait(lambda: warn.called)
                 self.w.open_path(self.file)
-                self.wait(lambda: self.w.p.position()>100)
+                self.wait(lambda: self.w.engine.position()>100)
         finally:
             bad.unlink()
 

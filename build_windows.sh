@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-export VERSION=0.1.19
+VERSION=$(PYTHONPATH=src python -c "import vortexmedia; print(vortexmedia.__version__)")
+export VERSION
 mkdir -p build dist
 fetch() {
   local file="build/${1##*/}"
@@ -21,7 +22,7 @@ done
 export NSISDIR="$PWD/build/nsis/usr/share/nsis"
 export STAGE="$(mktemp -d build/stage.XXXXXXXX)"
 unzip -q build/python-3.12.10-embed-amd64.zip -d "$STAGE"
-python -m pip install --no-compile --platform win_amd64 --python-version 3.12 --only-binary=:all: --target "$STAGE" -r requirements.txt
-python package_windows.py
+python -m pip install --no-compile --platform win_amd64 --python-version 3.12 --only-binary=:all: --target "$STAGE" --require-hashes -r requirements.lock
+PYTHONPATH=src python package_windows.py
 build/nsis/usr/bin/makensis -V2 "-DSTAGE=$STAGE" "-DVERSION=$VERSION" setup.nsi
 sha256sum dist/VortexMedia-Setup-x64.exe

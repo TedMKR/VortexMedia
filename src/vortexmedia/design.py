@@ -1,4 +1,4 @@
-from localization import tr
+from .localization import tr
 from PySide6.QtCore import QEvent, QObject, QPoint, QRectF, Qt
 from PySide6.QtGui import QIcon, QPainter, QPainterPath, QPixmap, QRegion
 from PySide6.QtSvg import QSvgRenderer
@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidgetAction,
 )
 
-import palette as c
+from . import palette as c
 
 PANEL_RADIUS = 16
 

@@ -10,14 +10,14 @@
 
 <p align="center">
   <strong><a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/VortexMedia-Setup-x64.exe">Windows x64</a></strong>
-  · <strong><a href="https://github.com/TedMKR/VortexMedia/releases/download/v0.1.19/VortexMedia-x86_64.AppImage">Linux AppImage</a></strong>
-  · <strong><a href="https://github.com/TedMKR/VortexMedia/releases/download/v0.1.19/VortexMedia.flatpak">Linux Flatpak</a></strong>
+  · <strong><a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/VortexMedia-x86_64.AppImage">Linux AppImage</a></strong>
+  · <strong><a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/VortexMedia.flatpak">Linux Flatpak</a></strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/TedMKR/VortexMedia/releases/latest">Release notes</a>
   · <a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/SHA256SUMS">Windows SHA-256</a>
-  · <a href="https://github.com/TedMKR/VortexMedia/releases/download/v0.1.19/SHA256SUMS-Linux">Linux SHA-256</a>
+  · <a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/SHA256SUMS-Linux">Linux SHA-256</a>
   · <a href="LICENSE">MIT license</a>
 </p>
 
@@ -105,7 +105,7 @@ On Wayland, you may need to enable **Always on Top** in your window manager for 
 <details>
 <summary><strong>Run from source and build</strong></summary>
 
-The Linux packages in release 0.1.19 were built from [commit `19b59c5`](https://github.com/TedMKR/VortexMedia/tree/19b59c58efe7d060eb29f9e686eea4f83f5091e4), which includes the Linux build scripts.
+Release packages are built from their Git tag. Verify with `gh attestation verify FILE --repo TedMKR/VortexMedia`. Resume points and last playback times are stored locally in history.sqlite3 using hashed file paths. Existing resume points are imported on playback.
 
 Use a Python 3.12 virtual environment. Tests require FFmpeg with libx264 on your PATH.
 

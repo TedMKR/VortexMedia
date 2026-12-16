@@ -3,11 +3,11 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from html import escape
 
-from localization import tr
+from .localization import tr
 from PySide6.QtCore import QLocale, Qt, QTimer, Signal, Slot
 from PySide6.QtMultimedia import QMediaMetaData as Key
 
-from design import PopupMenu
+from .design import PopupMenu
 
 
 # Serialize MediaInfo requests without blocking the window when it closes.

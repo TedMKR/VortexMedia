@@ -8,7 +8,10 @@ MIN_WIDTH = 320
 
 
 class MiniWindow:
-    def __init__(self, player):
+    def __init__(self, player, video, viewport, click_timer):
+        self.video = video
+        self.viewport = viewport
+        self.click_timer = click_timer
         self.player = player
         self.previous_flags = player.windowFlags()
         self.previous_geometry = player.saveGeometry()
@@ -22,15 +25,15 @@ class MiniWindow:
         w.showNormal()
         w.setWindowFlags(Qt.Window | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint
                          | Qt.WindowStaysOnTopHint)
-        self.fit(w.video.nativeSize(), START_WIDTH)
+        self.fit(self.video.nativeSize(), START_WIDTH)
         w.move(max(area.left(), area.right() + 1 - w.width() - 24),
                max(area.top(), area.bottom() + 1 - w.height() - 24))
-        w.video.nativeSizeChanged.connect(self.fit)
+        self.video.nativeSizeChanged.connect(self.fit)
 
     def leave(self):
         w = self.player
-        w.video.nativeSizeChanged.disconnect(self.fit)
-        w.view.viewport().unsetCursor()
+        self.video.nativeSizeChanged.disconnect(self.fit)
+        self.viewport.unsetCursor()
         w.setWindowFlags(self.previous_flags)
         w.setMinimumSize(self.previous_minimum)
         w.restoreGeometry(self.previous_geometry)
@@ -111,18 +114,18 @@ class MiniWindow:
                 cursor = Qt.SizeHorCursor if x else Qt.SizeVerCursor
             else:
                 cursor = Qt.ArrowCursor
-            self.player.view.viewport().setCursor(cursor)
+            self.viewport.setCursor(cursor)
             return True
         if event.button() != Qt.LeftButton:
             return False
         if kind == QEvent.MouseButtonPress:
-            self.player.click_timer.stop()
+            self.click_timer.stop()
             self.sides = self.edges(event.position())
             self.origin = pos
             self.start = self.player.geometry()
             self.moving = any(self.sides)
         elif self.origin is not None:
             if not self.moving:
-                self.player.click_timer.start()
+                self.click_timer.start()
             self.origin = None
         return True
