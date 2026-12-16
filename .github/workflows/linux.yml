@@ -11,6 +11,24 @@ permissions:
   contents: read
 
 jobs:
+  tests:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update -o Dir::Etc::sourceparts=-
+          sudo apt-get install -y ffmpeg libegl1 libopengl0 libpulse0 libxkbcommon0
+          python -m pip install -r requirements.txt
+      - name: Test playback and controls
+        run: timeout --signal=ABRT --kill-after=10 100 python -X faulthandler -m unittest -v
+
   packages:
     runs-on: ubuntu-22.04
     timeout-minutes: 25
@@ -34,8 +52,6 @@ jobs:
           linux/build.sh
           cd dist/linux
           sha256sum VortexMedia* > SHA256SUMS
-      - name: Test playback and controls
-        run: timeout 180 python -m unittest -v
       - name: Test packaged players
         run: dbus-run-session -- xvfb-run -a bash ci/linux.sh
       - uses: actions/upload-artifact@v4

@@ -5,11 +5,12 @@
 <h1 align="center">VortexMedia</h1>
 
 <p align="center">
-  A local video player for Windows x64 that remembers where you left off.
+  A local video player for Windows and Linux that remembers where you left off.
 </p>
 
 <p align="center">
   <strong><a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/VortexMedia-Setup-x64.exe">Download for Windows</a></strong>
+  · <a href="linux/README.md">Linux x86-64</a>
   · <a href="https://github.com/TedMKR/VortexMedia/releases/latest">Release notes</a>
   · <a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/SHA256SUMS">SHA-256</a>
   · <a href="LICENSE">MIT license</a>
@@ -25,6 +26,8 @@
 </p>
 
 ## Start watching
+
+For Linux, see the [AppImage and Flatpak guide](linux/README.md). The installation instructions below cover Windows.
 
 Drop a video onto the window or press **Ctrl+O**. VortexMedia queues the other videos in the same folder by name. Switch between them with **Ctrl+←** and **Ctrl+→**. When you return to a video, choose **Resume** or **Start over**.
 
