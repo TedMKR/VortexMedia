@@ -29,6 +29,23 @@ RATES = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3)
 NORMAL_MINIMUM = QSize(650, 380)
 
 
+ES_CONTINUOUS = 0x80000000
+ES_SYSTEM_REQUIRED = 0x00000001
+ES_DISPLAY_REQUIRED = 0x00000002
+
+
+def keep_awake(playing):
+    """Set and clear the idle request on the same Qt GUI thread."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+    flags = ES_CONTINUOUS
+    if playing:
+        flags |= ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
+    if not ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint32(flags)):
+        logging.warning("SetThreadExecutionState failed for flags %#x", flags)
+
+
 def button(row, text, action, glyph=None, primary=False):
     b = Button("" if glyph else tr(text))
     b.source_label = text
@@ -471,6 +488,7 @@ class Player(QWidget):
         self.sound.setIcon(icon("mute" if self.audio.isMuted() else "sound"))
 
     def playing(self, active):
+        keep_awake(active)
         self.play.setIcon(icon("pause" if active else "play"))
         self.wake()
 

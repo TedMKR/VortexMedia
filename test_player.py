@@ -809,6 +809,28 @@ class Playback(unittest.TestCase):
         self.assertFalse(w.windowFlags() & Qt.WindowStaysOnTopHint)
         self.assertTrue(w.isVisible())
 
+    def test_idle_sleep_follows_playback(self):
+        w = self.w
+        with patch("player.keep_awake") as request:
+            w.open_path(self.second)
+            self.wait(lambda: w.p.position() > 100)
+            request.assert_called_with(True)
+            w.toggle_mini()
+            request.assert_called_with(True)
+            w.p.pause()
+            request.assert_called_with(False)
+            w.p.play()
+            self.wait(w.p.isPlaying)
+            request.assert_called_with(True)
+            w.engine.seek(4700)
+            self.wait(lambda: not w.p.isPlaying())
+            request.assert_called_with(False)
+            w.p.play()
+            self.wait(w.p.isPlaying)
+            request.assert_called_with(True)
+            w.close()
+            request.assert_called_with(False)
+
     def test_end(self):
         w = self.w
         w.open_path(self.file)
