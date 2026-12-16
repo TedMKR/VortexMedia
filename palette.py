@@ -2,21 +2,24 @@
 BLACK = "#000000"
 WHITE = "#ffffff"
 CLEAR = "transparent"
-TEXT = "#f7f6fc"
-MUTED = "#b7b9d8"
-BASE = "#0e0b1e"
-PANEL_ALPHA = 228
-PANEL = f"rgba(14,11,30,{PANEL_ALPHA})"
-CAPTION = "rgba(0,0,0,165)"
-BUTTON = "#262242"
-HOVER = "#393665"
-SELECTED = "#393878"
-FOCUS = "#5551bd"
-HEADING = "#a7b1ff"
-TAG = "#d7daff"
-TINT = "rgba(167,177,255,32)"
-SCROLL = "#696486"
-GROOVE = "#494660"
-ACCENT = "#78c8ff"
-ACCENT_HOVER = "#a0d9ff"
-BRAND = ("#682cdd", "#3a5ec3", "#098eb0")
+TEXT = "#f8fafc"
+MUTED = "#c3ccd4"
+BASE = "#17191c"
+
+# Neutral translucent surfaces keep the video visible behind the controls.
+PANEL_ALPHA = 204
+PANEL = f"rgba(29,31,34,{PANEL_ALPHA})"
+CAPTION = "rgba(12,14,16,175)"
+BUTTON = "rgba(255,255,255,30)"
+HOVER = "rgba(255,255,255,50)"
+SCROLL = "#929ba3"
+GROOVE = "rgba(255,255,255,66)"
+
+SELECTED = "#18598c"
+FOCUS = "#1268ab"
+HEADING = "#92d2ff"
+TAG = "#d6eeff"
+TINT = "rgba(88,177,255,38)"
+ACCENT = "#69bdff"
+ACCENT_HOVER = "#98d4ff"
+BRAND = ("#0959c7", "#107fe4", "#35baff")
