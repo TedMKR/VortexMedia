@@ -16,7 +16,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/playlist.png" width="800" alt="VortexMedia showing a four-video playlist above the playback controls">
+  <a href="docs/playlist.png"><img src="docs/playlist.png" width="100%" alt="A 27-episode playlist with the current episode highlighted above the playback controls"></a>
+</p>
+
+<p align="center">
+  <a href="docs/audio-subtitles.png"><img src="docs/audio-subtitles.png" width="49%" alt="Audio and subtitle tracks with languages, codecs and bitrates"></a>
+  <a href="docs/interface-language.png"><img src="docs/interface-language.png" width="49%" alt="Interface language menu with Russian, English and Simplified Chinese"></a>
 </p>
 
 ## Start watching
