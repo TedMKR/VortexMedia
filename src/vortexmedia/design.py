@@ -195,6 +195,8 @@ QPushButton {{background:{c.BUTTON};border-radius:10px;padding:10px 16px;}}
 QFrame#playlistPanel QPushButton {{padding:9px 10px;}}
 QFrame#playlistPanel QPushButton#tool,QFrame#shortcuts QPushButton#tool {{padding:0;border-radius:16px;}}
 QPushButton#tool {{background:{c.CLEAR};padding:0;}}
+QPushButton#skipOpening {{background:{c.PANEL};color:{c.TEXT};border:1px solid {c.CLEAR};}}
+QPushButton#skipOpening:hover {{border-color:{c.GROOVE};color:{c.WHITE};}}
 QPushButton#primary {{color:{c.BASE};background:{c.ACCENT};}}
 QPushButton#primary:hover {{background:{c.ACCENT_HOVER};}}
 QFrame#bar QPushButton {{padding:0;border-radius:20px;}}

@@ -45,7 +45,7 @@ Choose **English**, **Русский**, or **简体中文** under **… → Inte
 
 ## Skipping openings
 
-Put episodes from one season together. For videos at least three minutes long, VortexMedia compares the first ten minutes of audio with up to two nearby videos in the same folder and queue. It looks for approximately 22–150 seconds of matching audio, even when the opening starts at different times. During a detected opening, click **Skip opening** in the upper right. To skip automatically once per episode load, enable **… → Skip openings automatically**. Rewinding lets you watch the opening again.
+Put episodes from one season together. For videos at least three minutes long, VortexMedia compares the first ten minutes of audio with up to two nearby videos in the same folder and queue. It looks for approximately 22–150 seconds of matching audio, even when the opening starts at different times. During a detected opening, click **Skip opening** in the lower right, just above the playback bar. To skip automatically once per episode load, enable **… → Skip openings automatically**. Rewinding lets you watch the opening again.
 
 The bundled Chromaprint tool selects an audio stream independently of the playback track. Analysis runs locally in the background. Different mixes may not match, and a repeated scene can be mistaken for an opening. VortexMedia stores hashed file identifiers and match times in `intros.sqlite3` in the application data folder. You can delete this file while the player is closed to clear the cache.
 
