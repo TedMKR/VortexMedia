@@ -1,149 +1,95 @@
-# VortexMedia
+<p align="center">
+  <img src="docs/icon.svg" width="80" height="80" alt="">
+</p>
 
-Локальный видеоплеер для Windows x64. Версия 0.1.19 для тестирования.
-Qt Multimedia выбирает доступный аппаратный декодер FFmpeg автоматически.
-Поддержка конкретного потока зависит от кодека и драйвера.
+<h1 align="center">VortexMedia</h1>
 
-Во время воспроизведения, включая мини-плеер, VortexMedia просит Windows
-не выключать экран и не переходить в сон по таймеру бездействия. На паузе
-и при остановке видео снова действуют обычные таймеры Windows.
-Ручной переход в сон и действие при закрытии крышки ноутбука не меняются.
+<p align="center">
+  A local video player for Windows x64 that remembers where you left off.
+</p>
 
-## Язык интерфейса / Interface language / 界面语言
+<p align="center">
+  <strong><a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/VortexMedia-Setup-x64.exe">Download for Windows</a></strong>
+  · <a href="https://github.com/TedMKR/VortexMedia/releases/latest">Release notes</a>
+  · <a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/SHA256SUMS">SHA-256</a>
+  · <a href="LICENSE">MIT license</a>
+</p>
 
-При установке выберите Русский, English или 简体中文. Чтобы сменить язык
-во время просмотра, откройте «…» → «Язык интерфейса» или нажмите правую
-кнопку мыши на видео. Выбор сохраняется для текущего пользователя.
-Язык озвучки и субтитров не меняется. Пункт Проводника Windows использует
-язык, выбранный при установке.
+<p align="center">
+  <img src="docs/playlist.png" width="800" alt="VortexMedia showing a four-video playlist above the playback controls">
+</p>
 
-**English** — Choose English during setup or go to **… → Interface language**.
-You can also right-click the video to open the menu.
+## Start watching
 
-**简体中文** — 安装时选择“简体中文”，或在播放器中打开 **… → 界面语言**。
-也可以右键单击视频打开菜单。更改语言无需重启播放器。
+Drop a video onto the window or press **Ctrl+O**. VortexMedia queues the other videos in the same folder by name. Switch between them with **Ctrl+←** and **Ctrl+→**. When you return to a video, choose **Resume** or **Start over**.
 
+- **Mini player** — Press **Ctrl+M** to keep the video above other windows. Drag the picture to move it or resize from any edge. Press **Esc** to return.
+- **Playlists** — Press **P** to add files or folders, reorder videos by dragging them, and save an M3U or M3U8 playlist.
+- **Audio and subtitles** — Press **T** to switch tracks, check the audio bitrate, or load SRT, ASS, or SSA subtitles. External subtitles display as plain text.
+- **Playback** — Drag the timeline to preview frames. Right-click to change speed or lower the display resolution. The original file stays untouched.
 
-## Установка
+Choose **English**, **Русский**, or **简体中文** during setup or switch anytime under **… → Interface language**.
 
-Запустите VortexMedia-Setup-x64.exe. Установка для текущего пользователя,
-ярлыки на рабочем столе и в меню «Пуск». Для обновления закройте проигрыватель
-и запустите новый установщик. Для тихого режима добавьте /S.
-Удаление через «Параметры → Приложения». История позиций хранится отдельно
-в HKCU\Software\VortexMedia\Player, журнал в %LOCALAPPDATA%\VortexMedia\player.log.
+## Quick controls
 
-## Как открыть видео из Проводника
+| Action | Shortcut |
+| --- | --- |
+| Play or pause | Space or click the video |
+| Seek 5 seconds · hold to seek faster | ← / → |
+| Seek 10 seconds | J / L |
+| Adjust volume · mute | ↑ / ↓ or mouse wheel · M |
+| Slow down · speed up · reset | <kbd>[</kbd> <kbd>]</kbd> <kbd>0</kbd> |
+| Toggle full screen | F or double-click |
+| Show keyboard shortcuts | F1 |
 
-После установки нажмите правой кнопкой на видео и выберите «Открыть в VortexMedia».
-В Windows 11 этот пункт находится в «Показать дополнительные параметры»
-(Shift+F10). Также можно выбрать «Открыть с помощью → VortexMedia».
-Если приложение не видно среди первых вариантов, нажмите «Выбрать другое
-приложение» и укажите `%LOCALAPPDATA%\Programs\VortexMedia\VortexMedia.exe`.
+<details>
+<summary><strong>Formats and playback</strong></summary>
 
-Чтобы открывать видео двойным щелчком, выберите VortexMedia в разделе
-«Параметры → Приложения → Приложения по умолчанию». Его можно открыть из меню
-«…» плеера во время просмотра. Подтвердите выбор для нужных расширений.
-В Windows 10 доступен выбор приложений по типу файла.
+VortexMedia opens local MP4, MKV, WebM, AVI, MOV, M4V, WMV, FLV, MPG, and MPEG files. Playback depends on the codecs inside each file and your graphics drivers. Qt Multimedia uses FFmpeg and selects hardware decoding when available.
 
-Установщик регистрирует MP4, MOV, AVI, MKV, WebM, WMV, FLV, MPG, MPEG и M4V
-для текущего пользователя. Выбранные по умолчанию приложения сохраняются.
-Для связанных с плеером видео Проводник может показывать миниатюру
-вместо значка VortexMedia. При удалении плеера его пункты меню и регистрация
-удаляются. При необходимости выберите другой проигрыватель в параметрах Windows.
+The player keeps Windows and the display awake during playback, including in mini mode. Pausing or stopping restores the usual idle timers.
 
-## Управление
+</details>
 
-Откройте видео (Ctrl+O). Плеер автоматически найдёт остальные видео
-в этой же папке и отсортирует их по имени. Нажмите ← или → для перемотки на 5 секунд.
-Удерживайте стрелку для быстрой перемотки. Ctrl+← и Ctrl+→ переключают
-видео по кругу. Автопереход останавливается после последнего файла.
-Сохранённые плейлисты M3U/M3U8 открываются через Ctrl+O.
+<details>
+<summary><strong>Installation and updates</strong></summary>
 
-Клавиша P открывает полупрозрачный плейлист над панелью управления.
-Закрыть его можно клавишей P, Esc или крестиком. Стрелки ↑ и ↓ выбирают строку,
-Enter запускает выбранное видео. Перетаскивайте строки мышью для изменения
-порядка. Для удаления нажмите значок корзины в строке или клавишу Delete.
-Используйте «+ Файлы» и «+ Папка» для добавления видео. Стандартный диалог
-выбора папки Windows показывает каталоги. Видео добавляются после выбора папки.
+Close the player and run the [latest installer](https://github.com/TedMKR/VortexMedia/releases/latest). It installs for the current user and leaves your default apps unchanged. The installer is unsigned, so Windows SmartScreen may show a warning. Updates are manual.
 
-На окно можно перетащить видео,
-плейлист M3U/M3U8 в UTF-8 либо субтитры SRT/ASS/SSA. Внешние субтитры
-выводятся как текст без эффектов ASS. Плейлист сохраняет абсолютные пути.
-В редакторе P нажмите «Воспроизвести», чтобы применить изменения.
-J/L перематывают на 10 секунд. Пробел и щелчок по видео переключают
-паузу и воспроизведение. Двойной щелчок переключает полноэкранный режим.
-При перетаскивании ползунка видео показывает кадры на выбранном времени,
-при отпускании возвращается в исходное состояние воспроизведения или паузы.
-Громкость меняется клавишами ↑/↓, +/− или колесом мыши над видео, M отключает звук.
-Клавиши [ и ] меняют скорость от 0,25× до 3×, 0 возвращает обычную.
-Ctrl+T закрепляет окно поверх других приложений и снимает закрепление.
-Ctrl+M включает мини-плеер без рамки и меню поверх других окон.
-Чтобы переместить его, перетащите видео. Потяните за любой край или угол,
-чтобы изменить размер с сохранением пропорций видео. Вернуться к прежнему
-размеру можно той же комбинацией, кнопкой восстановления или клавишей Esc.
-В обычном и полноэкранном режимах меню «…» также открывается правой кнопкой мыши.
-В разделе «Воспроизведение» можно выбрать скорость и качество видео.
-Меню показывает исходное разрешение и только варианты ниже него.
-Например, для 4K (2160p) можно выбрать 1440p, 1080p, 720p, 480p, 360p, 240p
-или 144p. Если следующее видео ниже выбранного разрешения или равно ему,
-плеер переходит на исходное качество.
-Ограничение применяется при выводе кадра с сохранением пропорций. Файл
-остаётся без изменений, декодирование идёт в исходном разрешении.
-F и Esc управляют полноэкранным режимом. F1 открывает справку.
+Right-click a video in File Explorer and choose **Open with → VortexMedia**. To make it the default, go to **Settings → Apps → Default apps**.
 
-В меню «Озвучка и субтитры» (T) показаны название и язык каждой дорожки.
-Для звука также отображаются кодек, каналы и битрейт в кбит/с, для субтитров —
-формат. Недоступные сведения пропускаются. Последний загруженный файл субтитров
-можно снова выбрать по имени до перехода к другому видео.
+- Silent install — `VortexMedia-Setup-x64.exe /S`
+- Settings and playback positions — `HKCU\Software\VortexMedia\Player`
+- Log — `%LOCALAPPDATA%\VortexMedia\player.log`
 
-## Разработка
+</details>
 
-Python 3.12, виртуальное окружение и FFmpeg с libx264 для тестов.
-В корне проекта выполните следующие команды с активным окружением.
+<details>
+<summary><strong>Run from source and build</strong></summary>
+
+Use a Python 3.12 virtual environment. Tests require FFmpeg with libx264 on your PATH.
 
 ```sh
 python -m pip install -r requirements.txt
-python -m unittest -v
 python player.py
-python player.py "video.mp4"
+python -m unittest -v
 ```
 
-Для сборки на Debian 13 x64 нужны bash, curl, unzip, binutils, dpkg,
-`gcc-mingw-w64-x86-64-win32` и
-base-files с текстами лицензий. Запустите ./build_windows.sh.
-Результат находится в dist/VortexMedia-Setup-x64.exe. Сборка без подписи.
-Перед выпуском проверьте установку, удаление, синхронизацию звука,
-использование памяти и 1080p60 на Windows 10 и 11 x64.
+To build the Windows installer on Debian 13 x64, install Bash, curl, unzip, binutils, dpkg, base-files, and `gcc-mingw-w64-x86-64-win32`. Run `./build_windows.sh` to produce `dist/VortexMedia-Setup-x64.exe`.
 
-## Лицензия
+[GitHub Actions](https://github.com/TedMKR/VortexMedia/actions/workflows/windows.yml) builds the installer on Ubuntu and tests playback, installation, Explorer integration, and removal on Windows Server 2022.
 
-Исходный код и документация VortexMedia распространяются по [лицензии MIT](LICENSE).
-Сторонние компоненты сохраняют собственные лицензии.
+</details>
 
-## Компоненты
+<details>
+<summary><strong>License and third-party software</strong></summary>
 
-Приложение использует динамические библиотеки Qt и PySide/Shiboken 6.8.3
-(LGPLv3, https://download.qt.io/archive/qt/6.8/6.8.3/), FFmpeg из поставки Qt
-(LGPLv2.1 или новее, https://ffmpeg.org/download.html), CPython 3.12.10
-(PSF, https://www.python.org/) и pysubs2 1.8.0 (MIT, https://pypi.org/project/pysubs2/).
-Дополнительные сведения о дорожках читает pymediainfo 7.0.1 (MIT)
-с библиотекой MediaInfo (BSD-2-Clause, https://mediaarea.net/MediaInfo).
-Тексты лицензий включены в каталог установки. Библиотеки можно заменять
-совместимыми версиями. Программа не загружает обновления автоматически.
+VortexMedia code and documentation use the [MIT license](LICENSE). The installed libraries retain their own licenses and can be replaced with compatible versions. License texts are included in the installation directory.
 
-## Автоматическая проверка Windows x64
+- [Qt, PySide and Shiboken 6.8.3](https://download.qt.io/archive/qt/6.8/6.8.3/) — LGPLv3
+- [FFmpeg supplied with Qt](https://ffmpeg.org/download.html) — LGPLv2.1 or later
+- [CPython 3.12.10](https://www.python.org/) — PSF
+- [pysubs2 1.8.0](https://pypi.org/project/pysubs2/) and [pymediainfo 7.0.1](https://pypi.org/project/pymediainfo/) — MIT
+- [MediaInfo](https://mediaarea.net/MediaInfo) — BSD-2-Clause
 
-[GitHub Actions](https://github.com/TedMKR/VortexMedia/actions/workflows/windows.yml)
-запускается при отправке изменений в desktop-player и main, для запросов на
-слияние в main и тегов v*. Задание package собирает установщик на Ubuntu.
-Задание windows запускает тесты на Windows Server 2022, проверяет SHA-256,
-тихую установку, повторную установку той же версии, ярлыки, регистрацию
-расширений, открытие файла через зарегистрированную команду, воспроизведение
-встроенным интерпретатором и удаление с очисткой регистрации. Скрипт ci/windows.ps1 рассчитан на одноразовую
-машину GitHub Actions.
-
-После успешного запуска скачайте архив VortexMedia-Windows-x64 из раздела
-Artifacts в течение 30 дней. В нём находятся EXE и SHA256SUMS. Промежуточная
-сборка candidate ещё не проверена. Для проверки хеша в PowerShell выполните
-`Get-FileHash .\VortexMedia-Setup-x64.exe`. Проверка на сервере не охватывает
-реальные аудиоустройства, GPU и рабочий стол Windows 10/11.
+</details>
