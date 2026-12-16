@@ -73,7 +73,7 @@ def match(first, second):
             def interval(base):
                 a = round((base + start) * FRAME_MS)
                 b = round((base + end) * FRAME_MS)
-                return (0 if a < 1500 else a + 1300, b + 300)
+                return (0 if a < 1500 else a + 2100, b - 900)
 
             longest = length
             best = interval(i), interval(j)

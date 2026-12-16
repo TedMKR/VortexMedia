@@ -40,6 +40,7 @@ class Episodes(unittest.TestCase):
                 start, end = detect(folder, path, [peer], Event())
                 self.assertAlmostEqual(start, delay * 1000, delta=2500)
                 self.assertAlmostEqual(end, (delay + 42) * 1000, delta=2500)
+                self.assertLessEqual(end, (delay + 42) * 1000)
             with patch("vortexmedia.intro.fingerprint", return_value=None) as read:
                 self.assertTrue(detect(folder, b, [a], Event()))
                 read.assert_not_called()
