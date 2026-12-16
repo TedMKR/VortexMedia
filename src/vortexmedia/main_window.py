@@ -70,7 +70,7 @@ class Player(QWidget):
         self.seek_timer = QTimer(self)
         self.seek_timer.timeout.connect(self.hold_seek)
         self.click_timer = QTimer(self, singleShot=True, interval=QApplication.doubleClickInterval())
-        self.click_timer.timeout.connect(self.toggle)
+        self.playing_before_click = False
         self.editor = None
         self.scene = QGraphicsScene(self)
         self.video = VideoItem()
@@ -123,6 +123,13 @@ class Player(QWidget):
         self.caption.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.caption.setObjectName("caption")
         self.caption.hide()
+        self.skip_button = Button(self)
+        self.skip_button.setObjectName("primary")
+        self.skip_button.setCursor(Qt.PointingHandCursor)
+        self.skip_button.setFocusPolicy(Qt.NoFocus)
+        self.skip_button.clicked.connect(self.playback.intro.skip_now)
+        self.skip_button.hide()
+        self.playback.intro.availability_changed.connect(self.show_skip)
         self.controls()
         self.refresh_labels()
         self.guide = ShortcutPanel(self)
@@ -142,6 +149,9 @@ class Player(QWidget):
                 widget.installEventFilter(self.keyboard_focus)
 
     def refresh_labels(self):
+        self.skip_button.setText(tr("Пропустить опенинг"))
+        self.skip_button.adjustSize()
+        self.place_skip()
         self.hint.setText(tr("Перетащите сюда видео или плейлист"))
         self.volume.setAccessibleName(tr("Громкость"))
         self.timeline.setAccessibleName(tr("Перемотка"))
@@ -286,6 +296,12 @@ class Player(QWidget):
             self.cancel_arrow()
         return True
 
+    def video_click(self):
+        # Respond immediately. Only remember the first click for a double-click.
+        self.playing_before_click = self.engine.is_playing()
+        self.click_timer.start()
+        self.playback.toggle()
+
     def eventFilter(self, obj, event):
         if isinstance(obj, QWidget) and obj.window() is self:
             if event.type() in (QEvent.MouseMove, QEvent.KeyPress, QEvent.ShortcutOverride,
@@ -296,6 +312,8 @@ class Player(QWidget):
             if self.session.current and self.editor is None and event.type() in (QEvent.KeyPress, QEvent.KeyRelease):
                 if self.arrow_key(event):
                     return True
+            if event.type() in (QEvent.MouseButtonPress, QEvent.KeyPress):
+                self.click_timer.stop()
             if self.mini and obj is self.view.viewport() and self.mini.handle_mouse(event):
                 return True
             if event.type() == QEvent.MouseButtonPress:
@@ -308,7 +326,7 @@ class Player(QWidget):
                     elif self.editor is not None:
                         self.close_queue()
                     elif self.session.current:
-                        self.click_timer.start()
+                        self.video_click()
                     return True
             if event.type() == QEvent.Wheel and self.session.current and obj is self.view.viewport():
                 self.wake()
@@ -320,7 +338,10 @@ class Player(QWidget):
                 return True
             if (event.type() == QEvent.MouseButtonDblClick and obj is self.view.viewport()
                     and event.button() == Qt.LeftButton and self.session.current):
-                self.click_timer.stop()
+                if self.click_timer.isActive():
+                    self.click_timer.stop()
+                    if self.engine.is_playing() != self.playing_before_click:
+                        self.playback.toggle()
                 self.full()
                 return True
         return False
@@ -338,11 +359,23 @@ class Player(QWidget):
         if self.editor is not None:
             self.place_editor()
         self.place_caption()
+        self.place_skip()
 
     def place_guide(self):
         fits = self.guide.place(self.size(), self.bar.y() if self.session.current else None)
         if self.session.current:
             self.bar.setVisible(fits)
+
+    def show_skip(self):
+        visible = self.playback.intro.available and self.editor is None and self.guide.isHidden()
+        self.skip_button.setVisible(visible)
+        if visible:
+            self.place_skip()
+            self.skip_button.raise_()
+
+    def place_skip(self):
+        margin = 12 if self.mini else 24
+        self.skip_button.move(self.width() - self.skip_button.width() - margin, margin)
 
     def place_caption(self):
         w = self.width() - 80
@@ -397,6 +430,7 @@ class Player(QWidget):
     def close_help(self):
         if self.guide.isVisible():
             self.guide.hide()
+            self.show_skip()
             self.home.setVisible(self.session.current is None)
             self.wake()
 
@@ -409,6 +443,7 @@ class Player(QWidget):
         self.home.hide()
         self.place_guide()
         self.guide.show()
+        self.show_skip()
         self.guide.raise_()
         self.timer.stop()
 
@@ -429,7 +464,7 @@ class Player(QWidget):
             mini, self.mini = self.mini, None
             mini.leave()
         else:
-            self.mini = MiniWindow(self, self.video, self.view.viewport(), self.click_timer)
+            self.mini = MiniWindow(self, self.video, self.view.viewport(), self.video_click)
             self.mini.enter()
         self.layout_mini_controls()
         self.show()
@@ -520,10 +555,10 @@ class Player(QWidget):
             action.setChecked(rate == self.engine.speed())
             action.triggered.connect(lambda _, r=rate: self.engine.set_speed(r))
         self.video.quality_menu(menu)
-        skip = menu.addAction(tr("Пропускать опенинги"))
+        skip = menu.addAction(tr("Пропускать опенинги автоматически"))
         skip.setCheckable(True)
-        skip.setChecked(self.playback.intro.enabled)
-        skip.toggled.connect(lambda enabled: self.playback.intro.configure(enabled, self.session))
+        skip.setChecked(self.playback.intro.automatic)
+        skip.toggled.connect(self.playback.intro.configure)
         mini = menu.addAction(tr("Мини-плеер") + "\tCtrl+M", self.toggle_mini)
         mini.setEnabled(bool(self.session.current))
         pin = menu.addAction(tr("Поверх всех окон") + "\tCtrl+T", self.pin)
@@ -713,6 +748,7 @@ class Player(QWidget):
         self.timer.stop()
         self.playlist_button.setChecked(True)
         self.editor.show()
+        self.show_skip()
         self.editor.list.setFocus()
 
     def play_selection(self):
@@ -725,6 +761,7 @@ class Player(QWidget):
         self.editor.hide()
         self.editor.deleteLater()
         self.editor = None
+        self.show_skip()
         self.playlist_button.setChecked(False)
         self.home.setVisible(self.session.current is None)
         self.wake()
