@@ -46,7 +46,7 @@ class Storage:
         if self.db:
             try:
                 with self.db:
-                    self.db.execute("INSERT OR REPLACE INTO history VALUES (?, ?, ?, unixepoch())",
+                    self.db.execute("INSERT OR REPLACE INTO history VALUES (?, ?, ?, strftime('%s','now'))",
                                     (key, position, duration))
                 self.settings.remove(legacy)
                 return
