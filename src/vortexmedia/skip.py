@@ -54,6 +54,8 @@ class IntroSkip(QObject):
             self.analysis.submit(detect, self.storage.folder, session.current, peers, self.cancelled)
 
     def configure(self, automatic):
+        if automatic and not self.automatic:
+            self.consumed = False
         self.automatic = automatic
         self.storage.settings.setValue("skip_openings", automatic)
         self.check()
@@ -67,13 +69,8 @@ class IntroSkip(QObject):
         return self.interval is not None and self.interval[0] <= self.engine.position() < self.interval[1]
 
     def check(self, *_):
-        inside = False
-        if self.interval:
-            start, end = self.interval
-            position = self.engine.position()
-            inside = start <= position < end
-            if position >= end:
-                self.consumed = True
+        # Resume and manual seeks can cross the entire opening without skipping it.
+        inside = self.inside()
         auto = self.automatic and not self.consumed
         available = inside and not auto
         if available != self.available:
