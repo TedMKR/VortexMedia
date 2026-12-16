@@ -33,7 +33,8 @@ def tr(source):
 
 
 _MESSAGES = {
-    "Пропускать опенинги": ("Skip openings automatically", "自动跳过片头"),
+    "Пропустить опенинг": ("Skip opening", "跳过片头"),
+    "Пропускать опенинги автоматически": ("Skip openings automatically", "自动跳过片头"),
     "Перемотка": ("Seek", "跳转"),
     "Пробел": ("Space", "空格"),
     "Пуск / пауза": ("Play / Pause", "播放 / 暂停"),

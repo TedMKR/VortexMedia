@@ -8,10 +8,10 @@ MIN_WIDTH = 320
 
 
 class MiniWindow:
-    def __init__(self, player, video, viewport, click_timer):
+    def __init__(self, player, video, viewport, on_click):
         self.video = video
         self.viewport = viewport
-        self.click_timer = click_timer
+        self.on_click = on_click
         self.player = player
         self.previous_flags = player.windowFlags()
         self.previous_geometry = player.saveGeometry()
@@ -119,13 +119,12 @@ class MiniWindow:
         if event.button() != Qt.LeftButton:
             return False
         if kind == QEvent.MouseButtonPress:
-            self.click_timer.stop()
             self.sides = self.edges(event.position())
             self.origin = pos
             self.start = self.player.geometry()
             self.moving = any(self.sides)
         elif self.origin is not None:
             if not self.moving:
-                self.click_timer.start()
+                self.on_click()
             self.origin = None
         return True
