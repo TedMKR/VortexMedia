@@ -25,7 +25,7 @@ def run(clip, root):
         raise RuntimeError("Unexpected player module")
     app = QApplication([])
     app.setStyleSheet(main_window.STYLE)
-    window = main_window.Player(Storage(folder=clip.parent))
+    window = main_window.Player(Storage(folder=clip.parent / sys.argv[3]))
     expected = {"ru": "Меню", "en": "Menu", "zh_CN": "菜单"}[sys.argv[3]]
     if window.menu_button.toolTip() != expected:
         raise RuntimeError("Installed player did not use the selected language")
