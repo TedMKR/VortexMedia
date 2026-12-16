@@ -1,0 +1,61 @@
+name: Verified release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          version=$(PYTHONPATH=src python -c 'import vortexmedia; print(vortexmedia.__version__)')
+          test "$GITHUB_REF_NAME" = "v$version"
+          test -s "docs/$version.md"
+  windows:
+    needs: version
+    uses: ./.github/workflows/windows.yml
+  linux:
+    needs: version
+    uses: ./.github/workflows/linux.yml
+  publish:
+    needs: [windows, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: VortexMedia-Windows-x64
+          path: release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: VortexMedia-Linux-x86_64
+          path: linux-files
+      - run: |
+          cd release
+          sha256sum -c SHA256SUMS
+          zip "VortexMedia-${GITHUB_REF_NAME#v}-Windows-x64.zip" VortexMedia-Setup-x64.exe SHA256SUMS
+          sha256sum *.zip >> SHA256SUMS
+          mv ../linux-files/SHA256SUMS SHA256SUMS-Linux
+          mv ../linux-files/VortexMedia* ../linux-files/*.json .
+          sha256sum -c SHA256SUMS-Linux
+      - uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a
+        with:
+          subject-path: release/*
+      - name: Publish verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "VortexMedia $version" \
+            --notes-file "docs/$version.md" release/*

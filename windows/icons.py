@@ -2,8 +2,8 @@
 from struct import pack
 
 from PySide6.QtCore import QBuffer, QIODevice
-from branding import APP_ICON
-from design import pix
+from vortexmedia.branding import APP_ICON
+from vortexmedia.design import pix
 
 
 def icon_bytes(svg):

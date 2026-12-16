@@ -1,12 +1,13 @@
 from pathlib import Path
+from .jobs import Job
 
-from localization import tr
+from .localization import tr
 from PySide6.QtCore import Qt, QRect, QEvent, Signal, QSize
 from PySide6.QtGui import QShortcut
 from PySide6.QtWidgets import (QFrame, QLabel, QListWidget, QListWidgetItem, QVBoxLayout,
     QHBoxLayout, QFileDialog, QAbstractItemView, QStyledItemDelegate)
-from design import Button, KeyboardFocus, PlayerDialog, icon
-from media import video_filter, playlist_filter, videos, local, save_list
+from .design import Button, KeyboardFocus, PlayerDialog, icon
+from .media import video_filter, playlist_filter, videos, local, save_list
 
 
 class TrackDelegate(QStyledItemDelegate):
@@ -73,10 +74,14 @@ class PlaylistView(QListWidget):
 
 class Editor(QFrame):
     accepted = Signal()
+    layout_changed = Signal()
     dismissed = Signal()
 
     def __init__(self, parent, files, index):
         super().__init__(parent)
+        self.scan = Job(self)
+        self.scan.ready.connect(self.scanned)
+        self.scan.failed.connect(self.scan_failed)
         self.setObjectName("playlistPanel")
         self.setAccessibleName(tr("Плейлист"))
         self.keyboard_focus = KeyboardFocus(self)
@@ -141,19 +146,17 @@ class Editor(QFrame):
         count = self.list.count()
         self.counter.setText(str(count))
         self.empty.setVisible(not count)
-        self.place()
+        self.layout_changed.emit()
 
-    def place(self):
-        player = self.parentWidget()
-        bar = player.bar.geometry()
+    def place(self, bar, window_height, playing):
         # Keep both panels on the same horizontal grid. Only the list scrolls.
-        bottom = bar.top() - 12 if player.current else player.height() - 16
+        bottom = bar.top() - 12 if playing else window_height - 16
         fixed_height = self.sizeHint().height() - self.list.sizeHint().height()
         row_height = max(1, self.list.sizeHintForRow(0)) if self.list.count() else 36
         available_rows = max(1, (bottom - 16 - fixed_height) // row_height)
         rows = min(available_rows, 10, max(3, self.list.count()))
         height = fixed_height + rows * row_height
-        top = bottom - height if player.current else (player.height() - height) // 2
+        top = bottom - height if playing else (window_height - height) // 2
         current = self.list.currentItem()
         keep_visible = current and self.list.viewport().rect().intersects(self.list.visualItemRect(current))
         self.setGeometry(bar.x(), top, bar.width(), height)
@@ -207,13 +210,16 @@ class Editor(QFrame):
         directory = QFileDialog.getExistingDirectory(self, tr("Добавить папку"), self.directory())
         if not directory:
             return
-        try:
-            paths = videos(directory)
-            if not paths:
-                raise ValueError(tr("В этой папке нет поддерживаемых видео"))
+        self.scan.submit(videos, directory)
+
+    def scanned(self, paths):
+        if paths:
             self.add(paths)
-        except (OSError, ValueError) as exc:
-            PlayerDialog.warning(self, tr("Папка"), str(exc))
+        else:
+            self.scan_failed(tr("В этой папке нет поддерживаемых видео"))
+
+    def scan_failed(self, message):
+        PlayerDialog.warning(self, tr("Папка"), message)
 
     def save(self):
         name = QFileDialog.getSaveFileName(self, tr("Сохранить"), tr("Видео") + ".m3u8", playlist_filter())[0]

@@ -1,5 +1,5 @@
 """UI strings. Russian is the source language and fallback for older installs."""
-from PySide6.QtCore import QCoreApplication, QLibraryInfo, QTranslator
+
 
 LANGUAGES = {"ru": "Русский", "en": "English", "zh_CN": "简体中文"}
 _language = "ru"
@@ -11,6 +11,7 @@ def language():
 
 
 def set_language(code):
+    from PySide6.QtCore import QCoreApplication, QLibraryInfo, QTranslator
     global _language, _translator
     if _translator is not None and code == _language:
         return

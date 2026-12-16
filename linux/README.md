@@ -1,6 +1,6 @@
 # VortexMedia for Linux x86-64
 
-Download **one** of the two Linux packages from [release 0.1.19](https://github.com/TedMKR/VortexMedia/releases/tag/v0.1.19). The release notes link to the Linux source commit. The original tag predates this port.
+Download **one** of the two Linux packages from the [latest release](https://github.com/TedMKR/VortexMedia/releases/latest).
 
 ## AppImage
 

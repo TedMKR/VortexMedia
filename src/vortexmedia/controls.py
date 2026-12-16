@@ -1,10 +1,10 @@
 """Playback controls shared by the main and compact views."""
-from localization import tr
+from .localization import tr
 from PySide6.QtCore import Qt, QTimer, QSize
 from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QSlider, QStyle
 
-from design import Button, icon
-from media import clock
+from .design import Button, icon
+from .media import clock
 
 
 class Timeline(QSlider):
@@ -49,9 +49,9 @@ class SeekBar(Timeline):
         self.valueChanged.connect(engine.seek)
 
     def begin(self):
-        self.resume = self.engine.player.isPlaying()
+        self.resume = self.engine.is_playing()
         if self.resume:
-            self.engine.player.pause()
+            self.engine.pause()
 
     def scrub(self, position):
         self.elapsed.setText(clock(position))
@@ -69,7 +69,7 @@ class SeekBar(Timeline):
         else:
             self.setValue(position)
         if self.resume:
-            self.engine.player.play()
+            self.engine.play()
 
 
 class ShortcutPanel(QFrame):
@@ -100,7 +100,6 @@ class ShortcutPanel(QFrame):
         close.setFixedSize(32, 32)
         close.setIconSize(QSize(18, 18))
         close.setCursor(Qt.PointingHandCursor)
-        close.clicked.connect(parent.help)
         grid.addWidget(close, 0, 3, Qt.AlignRight)
         for row, entries in enumerate(self.ROWS, 1):
             for col in range(len(entries)):
@@ -122,13 +121,9 @@ class ShortcutPanel(QFrame):
             for col, text in enumerate(entries):
                 self.layout().itemAtPosition(row, col).widget().setText(tr(text))
 
-    def place(self):
-        player = self.parentWidget()
-        self.resize(min(640, player.width() - 28), self.sizeHint().height())
-        height = player.height()
-        if player.current:
-            fits = player.bar.y() > self.height() + 24
-            player.bar.setVisible(fits)
-            if fits:
-                height = player.bar.y()
-        self.move((player.width() - self.width()) // 2, (height - self.height()) // 2)
+    def place(self, size, bar_top):
+        self.resize(min(640, size.width() - 28), self.sizeHint().height())
+        fits = bar_top is not None and bar_top > self.height() + 24
+        height = bar_top if fits else size.height()
+        self.move((size.width() - self.width()) // 2, (height - self.height()) // 2)
+        return fits

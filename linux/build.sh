@@ -9,7 +9,7 @@ mkdir -p build dist/linux
 stage=$(mktemp -d "$PWD/build/linux.XXXXXXXX")
 prefix=$stage/files
 mkdir -p "$prefix"/{bin,lib} "$stage/var"
-python -m PyInstaller --noconfirm --name vortexmedia --paths . \
+python -m PyInstaller --noconfirm --name vortexmedia --paths . --paths src \
   --distpath "$prefix/lib" --workpath build/pyi --specpath build \
   --collect-binaries pymediainfo linux/entry.py
 install -Dm644 "linux/$id.desktop" "$prefix/share/applications/$id.desktop"

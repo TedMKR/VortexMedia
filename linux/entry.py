@@ -3,6 +3,8 @@ import sys
 from pathlib import Path
 
 import player
+from vortexmedia import main_window
+from vortexmedia.storage import Storage
 
 
 def smoke_test(path):
@@ -12,20 +14,19 @@ def smoke_test(path):
     from PySide6.QtWidgets import QApplication
 
     app = QApplication([])
-    app.setStyleSheet(player.STYLE)
+    app.setStyleSheet(main_window.STYLE)
     with tempfile.TemporaryDirectory() as directory:
-        window = player.Player()
-        window.settings = QSettings(str(Path(directory) / "test.ini"), QSettings.IniFormat)
+        window = main_window.Player(Storage(QSettings(str(Path(directory) / "test.ini"), QSettings.IniFormat), directory))
         window.show()
         window.open_path(path)
 
         def check():
             frame = window.video.videoSink().videoFrame()
-            if (window.p.isPlaying() and window.p.hasAudio() and window.p.position() > 100
+            if (window.engine.is_playing() and window.engine.has_audio() and window.engine.position() > 100
                     and frame.isValid() and window.track_reader.details
                     and window.track_reader.details[0]):
                 print(f"Playback OK on {app.platformName()}: {frame.width()}x{frame.height()}")
-                window.p.pause()
+                window.engine.pause()
                 app.exit(0)
 
         timer = QTimer()

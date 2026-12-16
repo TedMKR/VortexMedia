@@ -1,6 +1,6 @@
 """Scalable VortexMedia artwork for the player and Explorer."""
 
-import palette as c
+from . import palette as c
 
 
 def svg(width, height, body):
