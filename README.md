@@ -96,7 +96,7 @@ flatpak install --user ./VortexMedia.flatpak
 flatpak run io.github.TedMKR.VortexMedia
 ```
 
-Flatpak can read your Videos and Downloads folders. Use the file chooser for individual videos elsewhere. To queue neighboring videos in another folder, grant access as described in the [Linux guide](https://github.com/TedMKR/VortexMedia/blob/19b59c58efe7d060eb29f9e686eea4f83f5091e4/linux/README.md).
+Flatpak can read your Videos and Downloads folders. Use the file chooser for individual videos elsewhere. To queue neighboring videos in another folder, grant access as described in the [Linux guide](linux/README.md).
 
 On Wayland, you may need to enable **Always on Top** in your window manager for the mini player.
 

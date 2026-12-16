@@ -1,0 +1,62 @@
+name: Linux x86-64
+on:
+  push:
+    branches: [feature/linux, main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update -o Dir::Etc::sourceparts=-
+          sudo apt-get install -y ffmpeg libegl1 libopengl0 libpulse0 libxkbcommon0
+          python -m pip install -r requirements.txt
+      - name: Test playback and controls
+        run: timeout --signal=ABRT --kill-after=10 100 python -X faulthandler -m unittest -v
+
+  packages:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update -o Dir::Etc::sourceparts=-
+          sudo apt-get install -y flatpak squashfs-tools desktop-file-utils ffmpeg xvfb dbus-x11 weston \
+            libegl1 libopengl0 libpulse0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcb-randr0
+          python -m pip install -r linux/requirements.txt
+      - name: Build AppImage and Flatpak
+        run: |
+          desktop-file-validate linux/*.desktop
+          linux/build.sh
+          cd dist/linux
+          sha256sum VortexMedia* > SHA256SUMS
+      - name: Test packaged players
+        run: dbus-run-session -- xvfb-run -a bash ci/linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VortexMedia-Linux-x86_64
+          path: dist/linux/
+          if-no-files-found: error
+          retention-days: 30

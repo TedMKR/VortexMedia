@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=VortexMedia
+GenericName=Video Player
+GenericName[ru]=Видеоплеер
+GenericName[zh_CN]=视频播放器
+Exec=vortexmedia %f
+Icon=io.github.TedMKR.VortexMedia
+Terminal=false
+Categories=AudioVideo;Video;Player;
+MimeType=video/mp4;video/quicktime;video/x-msvideo;video/x-matroska;video/webm;video/x-ms-wmv;video/x-flv;video/mpeg;video/x-m4v;audio/x-mpegurl;application/vnd.apple.mpegurl;

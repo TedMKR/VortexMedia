@@ -36,6 +36,9 @@ ES_DISPLAY_REQUIRED = 0x00000002
 
 def keep_awake(playing):
     """Set and clear the idle request on the same Qt GUI thread."""
+    if sys.platform == "linux":
+        from linux_idle import keep_awake as inhibit_idle
+        return inhibit_idle(playing)
     if sys.platform != "win32":
         return
     import ctypes
@@ -809,6 +812,8 @@ class Player(QWidget):
 def main():
     app = QApplication(sys.argv[:1])
     app.setApplicationName("VortexMedia")
+    if sys.platform == "linux":
+        app.setDesktopFileName("io.github.TedMKR.VortexMedia")
     app.setStyleSheet(STYLE)
     folder = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
     folder.mkdir(parents=True, exist_ok=True)
