@@ -67,6 +67,11 @@ class MiniWindow:
     def drag(self, delta):
         x, y = self.sides
         if not (x or y):
+            if QApplication.platformName().startswith("wayland"):
+                # Only the compositor can position top-level Wayland windows.
+                self.origin = None
+                self.player.windowHandle().startSystemMove()
+                return
             self.player.move(self.start.topLeft() + delta)
             return
 
