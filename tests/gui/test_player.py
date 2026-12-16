@@ -867,6 +867,38 @@ class Playback(unittest.TestCase):
         w.wake()
         self.assertNotEqual(w.view.viewport().cursor().shape(), Qt.BlankCursor)
 
+    def test_automatic_opening_and_rewind(self):
+        from tests.integration.test_intro import music
+        from vortexmedia.intro import executable
+        if not executable():
+            self.skipTest("Install fpcalc for end-to-end detection")
+        folder = self.folder / "Openings"
+        folder.mkdir()
+        opening = music(0, 42)
+        for delay in (10, 22):
+            data = music(delay, delay) + opening + music(100 + delay, 12)
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "u8", "-ar", "8000", "-ac", "1",
+                            "-i", "-", "-f", "lavfi", "-i", "color=size=160x90:rate=4",
+                            "-t", "190", "-ar", "44100", "-c:a", "aac", "-c:v", "libx264",
+                            str(folder / f"{delay}.mkv")], input=data, check=True)
+        w = self.w
+        w.open_path(folder / "10.mkv")
+        self.wait(lambda: w.playback.intro.interval is not None)
+        w.engine.seek(15_000)
+        self.wait(lambda: w.engine.position() >= 49_000)
+        self.assertLess(w.engine.position(), 55_000)
+        w.engine.seek(15_000)
+        QTest.qWait(250)
+        self.assertLess(w.engine.position(), 17_000)
+        menu = w.main_menu()
+        option = next(a for a in menu.actions() if a.text() == "Пропускать опенинги")
+        self.assertTrue(option.isChecked())
+        option.trigger()
+        self.assertFalse(w.settings.value("skip_openings", type=bool))
+        w.playback.step(1)
+        self.wait(lambda: w.engine.is_playing())
+        self.assertIsNone(w.playback.intro.analysis.future)
+
     def test_corrupt(self):
         bad = self.folder/"broken.mp4"
         bad.write_bytes(b"invalid")

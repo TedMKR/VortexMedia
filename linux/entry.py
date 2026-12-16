@@ -1,10 +1,12 @@
 """Entry point shared by both Linux packages."""
 import sys
 from pathlib import Path
+from threading import Event
 
 import player
 from vortexmedia import main_window
 from vortexmedia.storage import Storage
+from vortexmedia.intro import executable, fingerprint
 
 
 def smoke_test(path):
@@ -13,6 +15,8 @@ def smoke_test(path):
     from PySide6.QtCore import QSettings, QTimer
     from PySide6.QtWidgets import QApplication
 
+    if not fingerprint(executable(), Path(path), Event()):
+        raise RuntimeError("Packaged Chromaprint could not decode audio")
     app = QApplication([])
     app.setStyleSheet(main_window.STYLE)
     with tempfile.TemporaryDirectory() as directory:

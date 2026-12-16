@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from .jobs import Job
+from .skip import IntroSkip
 from .localization import tr
 from .media import open_queue
 from .subtitles import CueIndex
@@ -46,6 +47,7 @@ class PlaybackController(QObject):
         self.storage = storage
         self.confirm = confirm
         self.session = Session()
+        self.intro = IntroSkip(self, engine, storage)
         self.queue_job = Job(self)
         self.queue_job.ready.connect(self._opened)
         self.queue_job.failed.connect(self.warning)
@@ -86,6 +88,7 @@ class PlaybackController(QObject):
                 self.storage.remember(s.current, position if position < duration - 500 else 0, duration)
 
     def _invalidate(self):
+        self.intro.reset()
         self.queue_job.cancel()
         self.subtitle_job.cancel()
         self.track_timer.stop()
@@ -126,6 +129,7 @@ class PlaybackController(QObject):
         if s.resume:
             position, s.resume = s.resume, 0
             self.engine.seek(position)
+        self.intro.start(s)
 
     def _playing(self, active):
         if active and self.session.phase == Phase.ENDED:
