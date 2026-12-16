@@ -767,8 +767,24 @@ class Player(QWidget):
         self.wake()
 
 
+class Application(QApplication):
+    """Finder delivers files to running and newly launched apps as Qt events."""
+    window = None
+    pending_file = None
+
+    def event(self, event):
+        if event.type() == QEvent.FileOpen and event.url().isLocalFile():
+            path = event.url().toLocalFile()
+            if self.window is None:
+                self.pending_file = path
+            else:
+                self.window.open_path(path)
+            return True
+        return super().event(event)
+
+
 def main():
-    app = QApplication(sys.argv[:1])
+    app = Application(sys.argv[:1])
     from . import __version__
     app.setApplicationVersion(__version__)
     app.setApplicationName("VortexMedia")
@@ -778,12 +794,13 @@ def main():
     folder = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
     folder.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(filename=folder/"player.log", encoding="utf-8", level=logging.WARNING)
-    win = Player()
-    if len(sys.argv) > 1:
+    win = app.window = Player()
+    path = app.pending_file or (sys.argv[1] if len(sys.argv) > 1 else None)
+    if path:
         win.home.hide()
     win.show()
-    if len(sys.argv) > 1:
-        win.open_path(sys.argv[1])
+    if path:
+        win.open_path(path)
         win.home.setVisible(win.session.current is None)
     return app.exec()
 

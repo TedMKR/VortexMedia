@@ -21,8 +21,11 @@ jobs:
   linux:
     needs: version
     uses: ./.github/workflows/linux.yml
+  macos:
+    needs: version
+    uses: ./.github/workflows/macos.yml
   publish:
-    needs: [windows, linux]
+    needs: [windows, linux, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -41,8 +44,13 @@ jobs:
         with:
           name: VortexMedia-Linux-x86_64
           path: linux-files
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: VortexMedia-macOS-universal
+          path: release
       - run: |
           cd release
+          sha256sum -c SHA256SUMS-macOS
           sha256sum -c SHA256SUMS
           zip "VortexMedia-${GITHUB_REF_NAME#v}-Windows-x64.zip" VortexMedia-Setup-x64.exe SHA256SUMS
           sha256sum *.zip >> SHA256SUMS
