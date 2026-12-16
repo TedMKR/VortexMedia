@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 from controls import SeekBar, ShortcutPanel, Timeline
 from branding import APP_ICON, WORDMARK
-from design import STYLE, Button, KeyboardFocus, PlayerDialog, PopupMenu, icon, pix
+from design import STYLE, Button, KeyboardFocus, PlayerDialog, PopupMenu, TransportButton, icon, pix
 from media import Engine, VIDEO, LISTS, SUBS, open_filter, local, open_queue, cues, clock
 from mini import MiniWindow
 from tracks import TrackMenu, TrackReader
@@ -50,7 +50,7 @@ def keep_awake(playing):
 
 
 def button(row, text, action, glyph=None, primary=False):
-    b = Button("" if glyph else tr(text))
+    b = TransportButton("") if glyph else Button(tr(text))
     b.source_label = text
     b.setMouseTracking(True)
     b.setToolTip(tr(text))

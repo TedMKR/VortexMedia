@@ -646,6 +646,25 @@ class Playback(unittest.TestCase):
         QTest.mouseClick(w.sound, Qt.LeftButton)
         self.assertTrue(w.audio.isMuted())
 
+    def test_play_button_at_fractional_scale(self):
+        from PySide6.QtCore import QPoint
+        from PySide6.QtGui import QImage
+
+        button = self.w.play
+        image = QImage(64, 64, QImage.Format_ARGB32_Premultiplied)
+        image.setDevicePixelRatio(1.25)
+        # Moving the toolbar by one logical pixel cycles through four offsets.
+        for offset in range(4):
+            image.fill(Qt.transparent)
+            button.render(image, QPoint(offset, offset))
+            start = int(offset * image.devicePixelRatio() + 0.5)
+            circle = image.copy(start, start, 50, 50)
+            if offset == 0:
+                reference = circle
+                self.assertGreater(reference.pixelColor(25, 0).alpha(), 0)
+            else:
+                self.assertEqual(circle, reference)
+
     def test_mixed_video_navigation(self):
         from PySide6.QtCore import QMimeData, QPoint, QUrl
         from PySide6.QtGui import QDragEnterEvent

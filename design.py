@@ -1,9 +1,10 @@
 from localization import tr
-from PySide6.QtCore import QEvent, QObject, QRectF, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, QRectF, Qt
 from PySide6.QtGui import QIcon, QPainter, QPainterPath, QPixmap, QRegion
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
-    QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QStyle, QVBoxLayout, QWidgetAction,
+    QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QStyle, QStyleOptionButton, QStylePainter,
+    QVBoxLayout, QWidgetAction,
 )
 
 import palette as c
@@ -51,6 +52,20 @@ class Button(QPushButton):
         # Keep real keyboard focus, but don't ask the Windows style to paint
         # its dotted focus rectangle over the custom keyboard highlight.
         option.state &= ~QStyle.State_HasFocus
+
+
+class TransportButton(Button):
+    def paintEvent(self, event):
+        # At fractional DPI Qt rounds the widget clip to physical pixels.
+        # Align the circle with that clip so neither edge gets cut off.
+        painter = QStylePainter(self)
+        transform = painter.deviceTransform()
+        origin = transform.map(QPoint())
+        painter.translate((origin.x() - transform.dx()) / transform.m11(),
+                          (origin.y() - transform.dy()) / transform.m22())
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        painter.drawControl(QStyle.CE_PushButton, option)
 
 
 class RoundedWindow:
