@@ -2,11 +2,13 @@
 import ctypes
 import sys
 from pathlib import Path
+from threading import Event
 from time import monotonic
 
 import player
 from vortexmedia import main_window, platform_services
 from vortexmedia.storage import Storage
+from vortexmedia.intro import executable, fingerprint
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
@@ -23,6 +25,8 @@ def check_idle_request(playing):
 def run(clip, root):
     if Path(player.__file__).resolve().parent != root.resolve():
         raise RuntimeError("Unexpected player module")
+    if not fingerprint(executable(), clip, Event()):
+        raise RuntimeError("Installed Chromaprint could not decode audio")
     app = QApplication([])
     app.setStyleSheet(main_window.STYLE)
     window = main_window.Player(Storage(folder=clip.parent / sys.argv[3]))

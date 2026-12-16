@@ -23,6 +23,7 @@ export NSISDIR="$PWD/build/nsis/usr/share/nsis"
 export STAGE="$(mktemp -d build/stage.XXXXXXXX)"
 unzip -q build/python-3.12.10-embed-amd64.zip -d "$STAGE"
 python -m pip install --no-compile --platform win_amd64 --python-version 3.12 --only-binary=:all: --target "$STAGE" --require-hashes -r requirements.lock
+bash ci/fpcalc.sh windows "$STAGE"
 PYTHONPATH=src python package_windows.py
 build/nsis/usr/bin/makensis -V2 "-DSTAGE=$STAGE" "-DVERSION=$VERSION" setup.nsi
 sha256sum dist/VortexMedia-Setup-x64.exe

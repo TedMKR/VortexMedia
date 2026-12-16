@@ -41,6 +41,12 @@ Drop a video onto the window or press **Ctrl+O**. VortexMedia queues the other v
 
 Choose **English**, **Русский**, or **简体中文** under **… → Interface language**.
 
+## Automatic opening skip
+
+Put episodes from one season together. For videos at least three minutes long, VortexMedia compares the first ten minutes of audio with up to two nearby videos in the same folder and queue. It looks for approximately 22–150 seconds of matching audio, even when the opening starts at different times. It skips once per load. Rewind to watch the opening, or turn off **… → Skip openings automatically** to stop analysis.
+
+The bundled Chromaprint tool selects an audio stream independently of the playback track. Analysis runs locally in the background. Different mixes may not match, and a repeated scene can be mistaken for an opening. VortexMedia stores hashed file identifiers and match times in `intros.sqlite3` in the application data folder. You can delete this file while the player is closed to clear the cache.
+
 ## Quick controls
 
 | Action | Shortcut |
@@ -107,7 +113,7 @@ On Wayland, you may need to enable **Always on Top** in your window manager for 
 
 Release packages are built from their Git tag. Verify with `gh attestation verify FILE --repo TedMKR/VortexMedia`. Resume points and last playback times are stored locally in history.sqlite3 using hashed file paths. Existing resume points are imported on playback.
 
-Use a Python 3.12 virtual environment. Tests require FFmpeg with libx264 on your PATH.
+Use a Python 3.12 virtual environment. Tests require FFmpeg with libx264 on your PATH. For opening detection and its integration tests, put [fpcalc 1.6.2](https://github.com/acoustid/chromaprint/releases/tag/v1.6.2) on PATH.
 
 ```sh
 python -m pip install -r requirements.txt
@@ -127,6 +133,7 @@ To build the Windows installer on Debian 13 x64, install Bash, curl, unzip, binu
 VortexMedia code and documentation use the [MIT license](LICENSE). The installed libraries retain their own licenses and can be replaced with compatible versions. License texts are included in the installation directory.
 
 - [Qt, PySide and Shiboken 6.8.3](https://download.qt.io/archive/qt/6.8/6.8.3/) — LGPLv3
+- [Chromaprint fpcalc 1.6.2](https://github.com/acoustid/chromaprint/tree/v1.6.2) with FFmpeg — [license](docs/Chromaprint-LICENSE.md), LGPLv2.1
 - [FFmpeg supplied with Qt](https://ffmpeg.org/download.html) — LGPLv2.1 or later
 - [CPython 3.12.10](https://www.python.org/) — PSF
 - [pysubs2 1.8.0](https://pypi.org/project/pysubs2/) and [pymediainfo 7.0.1](https://pypi.org/project/pymediainfo/) — MIT

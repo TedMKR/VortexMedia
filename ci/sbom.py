@@ -12,6 +12,7 @@ if target == "linux":
     packages.append("jeepney")
 components = [{"type": "library", "name": name, "version": distribution(name).version}
               for name in packages]
+components.append({"type": "application", "name": "chromaprint-fpcalc", "version": "1.6.2"})
 components.append({"type": "platform", "name": "CPython",
                    "version": "3.12.10" if target == "windows" else platform.python_version()})
 print(json.dumps({

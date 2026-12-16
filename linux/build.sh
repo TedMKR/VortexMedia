@@ -15,6 +15,9 @@ python -m PyInstaller --noconfirm --name vortexmedia --paths . --paths src \
 install -Dm644 "linux/$id.desktop" "$prefix/share/applications/$id.desktop"
 install -Dm644 docs/icon.svg "$prefix/share/icons/hicolor/scalable/apps/$id.svg"
 licenses=$prefix/share/licenses/$id
+bash ci/fpcalc.sh linux "$prefix/lib/vortexmedia/_internal"
+mkdir -p "$licenses"
+mv "$prefix/lib/vortexmedia/_internal/Chromaprint-LICENSE.md" "$licenses/"
 mkdir -p "$licenses"
 cp LICENSE /usr/share/common-licenses/{LGPL-2.1,LGPL-3,GPL-3} "$licenses/"
 python - "$licenses" <<'PY'

@@ -26,6 +26,10 @@ jobs:
           sudo apt-get update -o Dir::Etc::sourceparts=-
           sudo apt-get install -y ffmpeg libegl1 libopengl0 libpulse0 libxkbcommon0
           python -m pip install --require-hashes -r requirements.lock
+      - name: Install verified Chromaprint test binary
+        run: |
+          bash ci/fpcalc.sh linux build/tools
+          echo "$PWD/build/tools" >> "$GITHUB_PATH"
       - name: Test playback and controls
         run: timeout --signal=ABRT --kill-after=10 100 python -X faulthandler -m unittest -v
 

@@ -8,6 +8,7 @@ from vortexmedia.playback import PlaybackController, Phase
 class PlaybackState(unittest.TestCase):
     def test_late_callbacks_cannot_change_new_episode(self):
         engine, store = Mock(), Mock()
+        engine.duration.return_value = 5000
         store.resume.return_value = 1200
         controller = PlaybackController(None, engine, store, lambda _: True)
         controller.start(0, files=[Path("one"), Path("two")])
