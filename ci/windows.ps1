@@ -32,6 +32,17 @@ foreach ($language in 'ru', 'en', 'zh_CN') {
             throw "Incorrect shortcut $link"
         }
     }
+    if ($language -eq 'ru') {
+        $oldPath = $env:PATH
+        try {
+            $env:PATH = "$oldPath;$root"
+            if (!(Test-Path "$root/fpcalc.exe")) { throw 'Missing Chromaprint' }
+            python -m unittest -v tests.gui.test_player.Playback.test_automatic_opening_and_rewind
+            if ($LASTEXITCODE) { throw 'Automatic opening skip failed' }
+        } finally {
+            $env:PATH = $oldPath
+        }
+    }
     python ci/explorer.py installed "$root" "$clip" $language
     if ($LASTEXITCODE) { throw "Explorer registration failed after install $language" }
     & "$root\python.exe" -B ci/smoke.py $clip $root $language

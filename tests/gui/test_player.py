@@ -954,6 +954,9 @@ class Playback(unittest.TestCase):
         self.assertTrue(w.settings.value("skip_openings", type=bool))
         w.playback.step(1)
         self.wait(lambda: w.playback.intro.interval is not None)
+        # Resuming or seeking beyond the opening isn't an automatic skip.
+        w.engine.seek(90_000)
+        QTest.qWait(300)
         w.engine.seek(25_000)
         QTest.qWait(60)
         self.assertLess(w.engine.position(), 27_000)
@@ -963,6 +966,17 @@ class Playback(unittest.TestCase):
         QTest.qWait(300)
         self.assertLess(w.engine.position(), 27_000)
         self.assertTrue(w.skip_button.isVisible())
+
+        # Explicitly turning automatic skipping back on should take effect
+        # in this episode, even after rewinding a previously skipped opening.
+        menu = w.main_menu()
+        option = next(a for a in menu.actions() if a.text() == "Пропускать опенинги автоматически")
+        option.trigger()
+        self.assertFalse(w.playback.intro.automatic)
+        option.trigger()
+        self.assertTrue(w.playback.intro.automatic)
+        self.assertFalse(w.skip_button.isVisible())
+        self.wait(lambda: w.engine.position() >= 61_000)
 
     def test_corrupt(self):
         bad = self.folder/"broken.mp4"
