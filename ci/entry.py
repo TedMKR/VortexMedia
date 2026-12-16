@@ -1,4 +1,4 @@
-"""Entry point shared by both Linux packages."""
+"""Packaged launcher and smoke test for Linux and macOS."""
 import sys
 from pathlib import Path
 from threading import Event

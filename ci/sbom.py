@@ -1,4 +1,4 @@
-"""CycloneDX inventory of Python runtime dependencies in the two packages."""
+"""CycloneDX inventory of Python runtime dependencies in the desktop packages."""
 from importlib.metadata import distribution
 import json
 import platform

@@ -5,11 +5,12 @@
 <h1 align="center">VortexMedia</h1>
 
 <p align="center">
-  A local video player for Windows and Linux that remembers where you left off.
+  A local video player for Windows, macOS and Linux that remembers where you left off.
 </p>
 
 <p align="center">
   <strong><a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/VortexMedia-Setup-x64.exe">Windows x64</a></strong>
+  · <strong><a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/VortexMedia-macOS-universal.zip">macOS Universal</a></strong>
   · <strong><a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/VortexMedia-x86_64.AppImage">Linux AppImage</a></strong>
   · <strong><a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/VortexMedia.flatpak">Linux Flatpak</a></strong>
 </p>
@@ -18,6 +19,7 @@
   <a href="https://github.com/TedMKR/VortexMedia/releases/latest">Release notes</a>
   · <a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/SHA256SUMS">Windows SHA-256</a>
   · <a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/SHA256SUMS-Linux">Linux SHA-256</a>
+  · <a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/SHA256SUMS-macOS">macOS SHA-256</a>
   · <a href="LICENSE">MIT license</a>
 </p>
 
@@ -78,6 +80,23 @@ Right-click a video in File Explorer and choose **Open with → VortexMedia**. T
 - Silent install — `VortexMedia-Setup-x64.exe /S`
 - Settings and playback positions — `HKCU\Software\VortexMedia\Player`
 - Log — `%LOCALAPPDATA%\VortexMedia\player.log`
+
+</details>
+
+<details>
+<summary><strong>macOS · Apple Silicon and Intel</strong></summary>
+
+Download the [Universal ZIP](https://github.com/TedMKR/VortexMedia/releases/latest/download/VortexMedia-macOS-universal.zip), extract it and drag **VortexMedia.app** into **Applications**. Open a video from the player, drop it onto the window or use **Open With** in Finder.
+
+The bundle uses an ad hoc signature and has no Apple notarization. macOS may block the first launch. Verify the download against [SHA-256](https://github.com/TedMKR/VortexMedia/releases/latest/download/SHA256SUMS-macOS) and follow [Apple’s guidance for trusted apps](https://support.apple.com/102445).
+
+To build on macOS, use the universal2 Python 3.12.10 from python.org in a virtual environment. Install Xcode Command Line Tools and run the following from the repository root.
+
+```sh
+python -m pip install --require-hashes -r macos/requirements.lock
+bash macos/build.sh
+bash macos/test.sh
+```
 
 </details>
 

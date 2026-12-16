@@ -15,12 +15,14 @@ def render(repository, tag, assets, notes):
     archive = link("Installer ZIP", f"VortexMedia-{tag.removeprefix('v')}-Windows-x64.zip")
     image = link("AppImage", "VortexMedia-x86_64.AppImage")
     flatpak = link("Flatpak", "VortexMedia.flatpak")
+    mac = link("Universal ZIP", "VortexMedia-macOS-universal.zip")
     return f"""## Downloads
 
 | Platform | Package | Checksums |
 | --- | --- | --- |
 | Windows x64 | {installer} · {archive} | {link("SHA-256", "SHA256SUMS")} |
 | Linux x86-64 | {image} · {flatpak} | {link("SHA-256", "SHA256SUMS-Linux")} |
+| macOS · Apple Silicon & Intel | {mac} | {link("SHA-256", "SHA256SUMS-macOS")} |
 
 {notes.strip()}"""
 

@@ -11,7 +11,7 @@ prefix=$stage/files
 mkdir -p "$prefix"/{bin,lib} "$stage/var"
 python -m PyInstaller --noconfirm --name vortexmedia --paths . --paths src \
   --distpath "$prefix/lib" --workpath build/pyi --specpath build \
-  --collect-binaries pymediainfo linux/entry.py
+  --collect-binaries pymediainfo ci/entry.py
 install -Dm644 "linux/$id.desktop" "$prefix/share/applications/$id.desktop"
 install -Dm644 docs/icon.svg "$prefix/share/icons/hicolor/scalable/apps/$id.svg"
 licenses=$prefix/share/licenses/$id
