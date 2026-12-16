@@ -5,13 +5,19 @@
 <h1 align="center">VortexMedia</h1>
 
 <p align="center">
-  A local video player for Windows x64 that remembers where you left off.
+  A local video player for Windows and Linux that remembers where you left off.
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/VortexMedia-Setup-x64.exe">Download for Windows</a></strong>
-  · <a href="https://github.com/TedMKR/VortexMedia/releases/latest">Release notes</a>
-  · <a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/SHA256SUMS">SHA-256</a>
+  <strong><a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/VortexMedia-Setup-x64.exe">Windows x64</a></strong>
+  · <strong><a href="https://github.com/TedMKR/VortexMedia/releases/download/v0.1.19/VortexMedia-x86_64.AppImage">Linux AppImage</a></strong>
+  · <strong><a href="https://github.com/TedMKR/VortexMedia/releases/download/v0.1.19/VortexMedia.flatpak">Linux Flatpak</a></strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/TedMKR/VortexMedia/releases/latest">Release notes</a>
+  · <a href="https://github.com/TedMKR/VortexMedia/releases/latest/download/SHA256SUMS">Windows SHA-256</a>
+  · <a href="https://github.com/TedMKR/VortexMedia/releases/download/v0.1.19/SHA256SUMS-Linux">Linux SHA-256</a>
   · <a href="LICENSE">MIT license</a>
 </p>
 
@@ -33,7 +39,7 @@ Drop a video onto the window or press **Ctrl+O**. VortexMedia queues the other v
 - **Audio and subtitles** — Press **T** to switch tracks, check the audio bitrate, or load SRT, ASS, or SSA subtitles. External subtitles display as plain text.
 - **Playback** — Drag the timeline to preview frames. Right-click to change speed or lower the display resolution. The original file stays untouched.
 
-Choose **English**, **Русский**, or **简体中文** during setup or switch anytime under **… → Interface language**.
+Choose **English**, **Русский**, or **简体中文** under **… → Interface language**.
 
 ## Quick controls
 
@@ -57,7 +63,7 @@ The player keeps Windows and the display awake during playback, including in min
 </details>
 
 <details>
-<summary><strong>Installation and updates</strong></summary>
+<summary><strong>Windows x64 · Installation and updates</strong></summary>
 
 Close the player and run the [latest installer](https://github.com/TedMKR/VortexMedia/releases/latest). It installs for the current user and leaves your default apps unchanged. The installer is unsigned, so Windows SmartScreen may show a warning. Updates are manual.
 
@@ -70,7 +76,36 @@ Right-click a video in File Explorer and choose **Open with → VortexMedia**. T
 </details>
 
 <details>
+<summary><strong>Linux x86-64 · AppImage and Flatpak</strong></summary>
+
+Choose one package above and run its commands from your download folder.
+
+**AppImage** needs no installation. It targets systems with glibc 2.35 or newer, such as Ubuntu 22.04 and Debian 12.
+
+```sh
+chmod +x VortexMedia-x86_64.AppImage
+./VortexMedia-x86_64.AppImage
+```
+
+If FUSE is unavailable, run `./VortexMedia-x86_64.AppImage --appimage-extract-and-run`.
+
+**Flatpak** adds VortexMedia to your application menu. Install Flatpak through your distribution first.
+
+```sh
+flatpak install --user ./VortexMedia.flatpak
+flatpak run io.github.TedMKR.VortexMedia
+```
+
+Flatpak can read your Videos and Downloads folders. Use the file chooser for individual videos elsewhere. To queue neighboring videos in another folder, grant access as described in the [Linux guide](https://github.com/TedMKR/VortexMedia/blob/19b59c58efe7d060eb29f9e686eea4f83f5091e4/linux/README.md).
+
+On Wayland, you may need to enable **Always on Top** in your window manager for the mini player.
+
+</details>
+
+<details>
 <summary><strong>Run from source and build</strong></summary>
+
+The Linux packages in release 0.1.19 were built from [commit `19b59c5`](https://github.com/TedMKR/VortexMedia/tree/19b59c58efe7d060eb29f9e686eea4f83f5091e4), which includes the Linux build scripts.
 
 Use a Python 3.12 virtual environment. Tests require FFmpeg with libx264 on your PATH.
 
