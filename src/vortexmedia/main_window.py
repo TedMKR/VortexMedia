@@ -124,7 +124,7 @@ class Player(QWidget):
         self.caption.setObjectName("caption")
         self.caption.hide()
         self.skip_button = Button(self)
-        self.skip_button.setObjectName("primary")
+        self.skip_button.setObjectName("skipOpening")
         self.skip_button.setCursor(Qt.PointingHandCursor)
         self.skip_button.setFocusPolicy(Qt.NoFocus)
         self.skip_button.clicked.connect(self.playback.intro.skip_now)
@@ -151,7 +151,7 @@ class Player(QWidget):
     def refresh_labels(self):
         self.skip_button.setText(tr("Пропустить опенинг"))
         self.skip_button.adjustSize()
-        self.place_skip()
+        self.place_overlays()
         self.hint.setText(tr("Перетащите сюда видео или плейлист"))
         self.volume.setAccessibleName(tr("Громкость"))
         self.timeline.setAccessibleName(tr("Перемотка"))
@@ -225,7 +225,7 @@ class Player(QWidget):
             self.bar.hide()
             if self.session.current and self.engine.is_playing():
                 self.view.viewport().setCursor(Qt.BlankCursor)
-            self.place_caption()
+            self.place_overlays()
 
     def hide_controls(self):
         if self.engine.is_playing() and not self.timeline.isSliderDown() and not self.volume.isSliderDown():
@@ -247,7 +247,7 @@ class Player(QWidget):
         if self.session.current:
             if self.bar.isHidden():
                 self.bar.show()
-                self.place_caption()
+                self.place_overlays()
             if self.fade.endValue() != 1:
                 self.animate(1)
             if self.editor is None and self.guide.isHidden():
@@ -358,8 +358,7 @@ class Player(QWidget):
             self.place_guide()
         if self.editor is not None:
             self.place_editor()
-        self.place_caption()
-        self.place_skip()
+        self.place_overlays()
 
     def place_guide(self):
         fits = self.guide.place(self.size(), self.bar.y() if self.session.current else None)
@@ -369,18 +368,22 @@ class Player(QWidget):
     def show_skip(self):
         visible = self.playback.intro.available and self.editor is None and self.guide.isHidden()
         self.skip_button.setVisible(visible)
+        self.place_overlays()
         if visible:
-            self.place_skip()
             self.skip_button.raise_()
 
-    def place_skip(self):
-        margin = 12 if self.mini else 24
-        self.skip_button.move(self.width() - self.skip_button.width() - margin, margin)
+    def place_overlays(self):
+        # Keep the skip target fixed when mouse movement brings the bar back.
+        skip = self.skip_button
+        if not skip.isHidden():
+            margin, gap = (12, 8) if self.mini else (24, 12)
+            skip.move(self.width() - skip.width() - margin, self.bar.y() - gap - skip.height())
 
-    def place_caption(self):
         w = self.width() - 80
         h = max(40, self.caption.heightForWidth(w))
         bottom = self.height()-30 if self.bar.isHidden() else self.bar.y()-12
+        if not skip.isHidden() and bottom > skip.y() and bottom - h < skip.y() + skip.height():
+            bottom = skip.y() - 8
         self.caption.setGeometry(40, bottom-h, w, h)
 
     def tick(self, ms):
@@ -409,7 +412,7 @@ class Player(QWidget):
         if text != self.caption.text():
             self.caption.setText(text)
             self.caption.setVisible(bool(text))
-            self.place_caption()
+            self.place_overlays()
 
     def shortcuts(self):
         for key, fn in {

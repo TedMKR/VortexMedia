@@ -876,6 +876,43 @@ class Playback(unittest.TestCase):
         w.wake()
         self.assertNotEqual(w.view.viewport().cursor().shape(), Qt.BlankCursor)
 
+    def test_skip_button_style_and_position(self):
+        w = self.w
+        w.session.current = self.file
+        w.home.hide()
+        w.wake()
+        w.playback.intro.available = True
+        w.show_skip()
+        button = w.skip_button
+        QTest.qWait(220)
+        samples = []
+        for background in ("black", "white"):
+            w.view.setStyleSheet(f"background:{background}; border:none")
+            image = w.grab().toImage()
+            scale = image.devicePixelRatio()
+            color = image.pixelColor(round((button.x() + button.width() // 2) * scale),
+                                     round((button.y() + 4) * scale))
+            self.assertEqual(color, image.pixelColor(round((w.bar.x() + 300) * scale),
+                                                     round((w.bar.y() + 4) * scale)))
+            samples.append(color)
+        self.assertEqual(samples[1].red() - samples[0].red(), 255 - PANEL_ALPHA)
+        w.caption.setText("Subtitles")
+        w.caption.show()
+        for width, height in [(650, 380), (1050, 630)]:
+            w.resize(width, height)
+            self.assertEqual(button.x() + button.width(), w.width() - 24)
+            self.assertEqual(button.y() + button.height(), w.bar.y() - 12)
+            self.assertFalse(button.geometry().intersects(w.caption.geometry()))
+            before = button.geometry()
+            w.bar.hide()
+            w.place_overlays()
+            w.wake()
+            self.assertEqual(button.geometry(), before)
+        w.toggle_mini()
+        self.assertEqual(button.y() + button.height(), w.bar.y() - 8)
+        self.assertEqual(button.x() + button.width(), w.width() - 12)
+        self.assertFalse(button.geometry().intersects(w.caption.geometry()))
+
     def test_automatic_opening_and_rewind(self):
         from tests.integration.test_intro import music
         from vortexmedia.intro import executable
