@@ -24,12 +24,13 @@
 </p>
 
 <p align="center">
-  <a href="docs/playlist.png"><img src="docs/playlist.png" width="100%" alt="A 27-episode playlist with the current episode highlighted above the playback controls"></a>
+  <a href="docs/playback.png"><img src="docs/playback.png" width="49%" alt="Video playback with the timeline and playback controls visible"></a>
+  <a href="docs/episode-queue.png"><img src="docs/episode-queue.png" width="49%" alt="Playlist editor with the current episode highlighted"></a>
 </p>
 
 <p align="center">
-  <a href="docs/audio-subtitles.png"><img src="docs/audio-subtitles.png" width="49%" align="top" alt="Audio and subtitle tracks with languages, codecs and bitrates"></a>
-  <a href="docs/interface-language.png"><img src="docs/interface-language.png" width="49%" align="top" alt="Interface language menu with Russian, English and Simplified Chinese"></a>
+  <a href="docs/tracks.png"><img src="docs/tracks.png" width="49%" alt="Audio and subtitle tracks in Russian and English"></a>
+  <a href="docs/video-quality.png"><img src="docs/video-quality.png" width="49%" alt="Playback menu with video quality options and the automatic opening skip setting"></a>
 </p>
 
 ## Start watching
