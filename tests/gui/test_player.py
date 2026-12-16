@@ -885,6 +885,8 @@ class Playback(unittest.TestCase):
         w.open_path(folder / "10.mkv")
         self.wait(lambda: w.playback.intro.interval is not None)
         w.engine.seek(15_000)
+        QTest.qWait(60)
+        self.assertLess(w.engine.position(), 17_000)
         self.wait(lambda: w.engine.position() >= 49_000)
         self.assertLess(w.engine.position(), 55_000)
         w.engine.seek(15_000)

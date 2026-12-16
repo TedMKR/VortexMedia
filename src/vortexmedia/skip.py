@@ -17,10 +17,12 @@ class IntroSkip(QObject):
         self.analysis = Job(self)
         self.analysis.ready.connect(self.found)
         self.analysis.failed.connect(lambda msg: logging.debug("Intro analysis failed: %s", msg))
-        self.seek_timer = QTimer(self, singleShot=True, interval=0)
+        # Allow a manual seek to settle before asking FFmpeg to seek again.
+        self.seek_timer = QTimer(self, singleShot=True, interval=180)
         self.seek_timer.timeout.connect(self.skip)
         self.cancelled = Event()
         self.interval = None
+        engine.seeking.connect(self.seek_timer.stop)
         engine.positionChanged.connect(self.check)
         engine.playingChanged.connect(self.check)
 
@@ -65,7 +67,7 @@ class IntroSkip(QObject):
             position = self.engine.position()
             if position >= end:
                 self.interval = None
-            elif start <= position < end - 1000:
+            elif start <= position < end - 1000 and not self.seek_timer.isActive():
                 self.seek_timer.start()
 
     def skip(self):

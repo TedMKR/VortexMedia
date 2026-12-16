@@ -10,6 +10,7 @@ class Engine(QObject):
     durationChanged = Signal(int)
     playingChanged = Signal(bool)
     sourceChanged = Signal()
+    seeking = Signal()
     loaded = Signal(int)
     ended = Signal(int)
     failed = Signal(int, str)
@@ -88,6 +89,7 @@ class Engine(QObject):
         self._output = None
 
     def seek(self, ms):
+        self.seeking.emit()
         self._player.setPosition(max(0, min(ms, self.duration())))
 
     def at_end(self):
