@@ -46,9 +46,17 @@ Choose **English**, **Русский**, or **简体中文** under **… → Inte
 
 ## Skipping openings
 
-Put episodes from one season together. For videos at least three minutes long, VortexMedia compares the first ten minutes of audio with up to two nearby videos in the same folder and queue. It looks for approximately 22–150 seconds of matching audio, even when the opening starts at different times. During a detected opening, click **Skip opening** in the lower right, just above the playback bar. To skip automatically once per episode load, enable **… → Skip openings automatically**. After a skip, rewinding lets you watch the opening again. Turn automatic skipping off and back on to re-enable it for the current episode.
+Put episodes from one season together. For videos at least three minutes long, VortexMedia compares the first ten minutes of audio with up to four nearby videos in the same folder and queue. It looks for approximately 10–150 seconds of matching audio. It can align two parts of a theme when one edition cuts out a middle section.
+
+During a detected opening, click **Skip opening** in the lower right, just above the playback bar. To skip automatically once per episode load, enable **… → Skip openings automatically**. Short matches require confirmation from two other episodes before automatic skipping. With only one match you can still skip manually. After a skip, rewinding lets you watch the opening again. Turn automatic skipping off and back on to re-enable it for the current episode.
 
 The bundled Chromaprint tool selects an audio stream independently of the playback track. Analysis runs locally in the background. Different mixes may not match, and a repeated scene can be mistaken for an opening. VortexMedia stores hashed file identifiers and match times in `intros.sqlite3` in the application data folder. You can delete this file while the player is closed to clear the cache.
+
+Version 0.2.5 ignores older matches and misses. If detection fails, check `player.log` in the same folder (on Windows, `%LOCALAPPDATA%\VortexMedia`). The log distinguishes missing tools, decoding errors, missing neighbors, unconfirmed short matches and absent matches.
+
+## Updates
+
+Select **… → Check for updates** to ask GitHub for the latest stable release. This sends no media paths, fingerprints or playback history. VortexMedia never checks on startup. On Windows and macOS, **Download** opens the installer or Universal ZIP in your browser. Close the player before installing. Linux users can choose a package on the release page. Flatpak opens the page directly in your browser to keep the player sandbox offline.
 
 ## Quick controls
 

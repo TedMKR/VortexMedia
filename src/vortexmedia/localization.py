@@ -33,6 +33,17 @@ def tr(source):
 
 
 _MESSAGES = {
+    "Проверить обновления": ("Check for updates", "检查更新"),
+    "Проверка обновлений…": ("Checking for updates…", "正在检查更新…"),
+    "Не удалось проверить обновления. Открыть страницу релизов?": (
+        "Could not check for updates. Open the releases page?", "无法检查更新。要打开发行页面吗？"),
+    "Открыть GitHub": ("Open GitHub", "打开 GitHub"),
+    "Установлена актуальная версия {version}.": ("Version {version} is up to date.", "当前版本 {version} 已是最新版本。"),
+    "Доступна версия {new}. Установлена {old}.": (
+        "Version {new} is available. You have {old}.", "新版本 {new} 可用。当前版本为 {old}。"),
+    "Скачать": ("Download", "下载"),
+    "Позже": ("Later", "稍后"),
+    "Не удалось открыть браузер.": ("Could not open the browser.", "无法打开浏览器。"),
     "Пропустить опенинг": ("Skip opening", "跳过片头"),
     "Пропускать опенинги автоматически": ("Skip openings automatically", "自动跳过片头"),
     "Перемотка": ("Seek", "跳转"),

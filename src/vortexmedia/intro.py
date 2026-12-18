@@ -1,6 +1,7 @@
 """Offline comparison of Chromaprint algorithm 2 fingerprints."""
 from collections import Counter, defaultdict
 from contextlib import closing
+from dataclasses import dataclass
 from hashlib import sha256
 import json
 import logging
@@ -14,7 +15,7 @@ import time
 # Chromaprint advances 4096 / 3 samples per frame at 11025 Hz.
 FRAME_MS = 1365 * 1000 / 11025
 LIMIT = 600
-MIN_FRAMES = round(22_000 / FRAME_MS)
+MIN_FRAMES = round(10_000 / FRAME_MS)
 WINDOW = 24
 
 
@@ -50,34 +51,60 @@ def runs(distances):
         yield start, len(distances)
 
 
-def match(first, second):
-    """Return the matching interval in each episode in milliseconds."""
-    best = None
-    longest = 0
+def segments(first, second):
+    """Yield matching spans as frame indices in both episodes."""
     for delta in offsets(first, second):
         i, j = max(delta, 0), max(-delta, 0)
         distances = [(a ^ b).bit_count() for a, b in zip(first[i:], second[j:])]
         for start, end in runs(distances):
             length = end - start
-            if length < MIN_FRAMES or length <= longest:
+            if length < round(5000 / FRAME_MS) or length * FRAME_MS > 150_000:
                 continue
-            # Duplicated episodes, silence, test tones and very long scenes.
-            if length * FRAME_MS > 150_000 or length >= .9 * min(len(first), len(second)):
+            if length >= .9 * min(len(first), len(second)):
                 continue
-            if len(set(first[i + start:i + end])) < length // 3:
+            # The rolling window includes some unmatched audio at either edge.
+            trim = WINDOW // 2
+            if sum(distances[start+trim:end-trim]) > (length - 2*trim) * 4:
                 continue
-            if sum(distances[start:end]) > length * 4:
+            if min(len(set(first[i+start:i+end])), len(set(second[j+start:j+end]))) < length // 3:
                 continue
-            # The fingerprint includes ~2.6 s of context. Trim fuzzy edges
-            # and leave the last second audible to protect following dialogue.
-            def interval(base):
-                a = round((base + start) * FRAME_MS)
-                b = round((base + end) * FRAME_MS)
-                return (0 if a < 1500 else a + 2100, b - 900)
+            yield i + start, i + end, j + start, j + end
 
-            longest = length
-            best = interval(i), interval(j)
-    return best
+
+def match(first, second):
+    """Allow a single cut in one edition, with matching music on both sides."""
+    spans = sorted(segments(first, second))
+    best = None
+    longest = MIN_FRAMES - 1
+    for n, (a, b, c, d) in enumerate(spans):
+        if b - a > longest:
+            longest, best = b - a, (a, b, c, d)
+        for x, y, z, w in spans[n+1:]:
+            if (x - b) * FRAME_MS > 12_000:
+                break
+            short, gap = sorted((x - b, z - d))
+            # Allow for fuzzy edges, but never bridge two unrelated scenes.
+            if not -WINDOW <= short <= WINDOW or not 0 < gap * FRAME_MS <= 12_000:
+                continue
+            common = b - a + y - x + min(short, 0)
+            if gap > .65 * common or max(y - a, w - c) * FRAME_MS > 150_000:
+                continue
+            if common > longest:
+                longest, best = common, (a, y, c, w)
+    if best:
+        def interval(start, end):
+            # Trim fuzzy edges to protect dialogue after the theme.
+            ms = round(start * FRAME_MS)
+            return (0 if ms < 1500 else ms + 2100, round(end * FRAME_MS) - 900)
+
+        a, b, c, d = best
+        return interval(a, b), interval(c, d)
+
+
+@dataclass(frozen=True)
+class Detection:
+    interval: tuple[int, int]
+    confirmed: bool
 
 
 def executable():
@@ -108,6 +135,8 @@ def fingerprint(tool, path, cancelled):
             if cancelled.is_set() or time.monotonic() > deadline:
                 process.kill()
                 process.communicate()
+                if not cancelled.is_set():
+                    logging.warning("Intro: fpcalc timeout")
                 return None
             try:
                 output, _ = process.communicate(timeout=.2)
@@ -115,6 +144,7 @@ def fingerprint(tool, path, cancelled):
             except subprocess.TimeoutExpired:
                 continue
         if process.returncode != 0 or not output:
+            logging.warning("Intro: fpcalc failed (exit %s)", process.returncode)
             return None
         return json.loads(output)["fingerprint"]
 
@@ -128,43 +158,64 @@ def detect(folder, current, neighbors, cancelled):
     """Cache both directions including negative results, never failed reads."""
     try:
         tool = executable()
-        if not tool or cancelled.is_set():
+        if not tool:
+            logging.warning("Intro: fpcalc missing")
+            return None
+        if cancelled.is_set():
             return None
         with closing(sqlite3.connect(folder / "intros.sqlite3", timeout=.5)) as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS matches_v1 (
-                episode TEXT, peer TEXT, start INTEGER, end INTEGER,
+            db.execute("""CREATE TABLE IF NOT EXISTS matches_v2 (
+                episode TEXT, peer TEXT, start INTEGER, end INTEGER, strong INTEGER,
                 PRIMARY KEY (episode, peer))""")
             key = identity(current)
             first = None
+            candidates = []
+            seen = {key}
             for other in neighbors:
                 if cancelled.is_set():
                     break
                 try:
                     peer = identity(other)
-                    if key == peer or current.samefile(other):
+                    if peer in seen or current.samefile(other):
                         continue
-                    row = db.execute("SELECT start, end FROM matches_v1 WHERE episode=? AND peer=?",
+                    seen.add(peer)
+                    row = db.execute("SELECT start, end, strong FROM matches_v2 WHERE episode=? AND peer=?",
                                      (key, peer)).fetchone()
-                    if row:
-                        if row[1]:
-                            return row
+                    if row is None:
+                        if first is None:
+                            first = fingerprint(tool, current, cancelled)
+                            if not first or len(first) < MIN_FRAMES:
+                                if not cancelled.is_set():
+                                    logging.warning("Intro: insufficient audio in current episode")
+                                return None
+                        second = fingerprint(tool, other, cancelled)
+                        if not second or cancelled.is_set():
+                            continue
+                        result = match(first, second)
+                        forward, reverse = result or ((0, 0), (0, 0))
+                        strong = min(b - a for a, b in (forward, reverse)) >= 22_000
+                        row = (*forward, strong)
+                        with db:
+                            db.executemany("INSERT OR REPLACE INTO matches_v2 VALUES (?, ?, ?, ?, ?)",
+                                           [(key, peer, *row), (peer, key, *reverse, strong)])
+                    start, end, strong = row
+                    if not end:
                         continue
-                    if first is None:
-                        first = fingerprint(tool, current, cancelled)
-                        if not first or len(first) < MIN_FRAMES:
-                            return None
-                    second = fingerprint(tool, other, cancelled)
-                    if not second or cancelled.is_set():
-                        continue
-                    result = match(first, second)
-                    a, b = result or ((0, 0), (0, 0))
-                    with db:
-                        db.executemany("INSERT OR REPLACE INTO matches_v1 VALUES (?, ?, ?, ?)",
-                                       [(key, peer, *a), (peer, key, *b)])
-                    if result:
-                        return a
-                except (OSError, ValueError):
-                    logging.debug("Cannot compare episode", exc_info=True)
-    except (OSError, sqlite3.Error):
-        logging.debug("Cannot open intro cache", exc_info=True)
+                    if strong:
+                        return Detection((start, end), True)
+                    # Require independent support at the same time for short clips.
+                    for left, right in candidates:
+                        if abs(left - start) <= 2000 and abs(right - end) <= 2000:
+                            return Detection((max(left, start), min(right, end)), True)
+                    candidates.append((start, end))
+                except (OSError, ValueError) as exc:
+                    logging.warning("Intro: cannot compare episode (%s)", type(exc).__name__)
+            if cancelled.is_set():
+                return None
+            if candidates:
+                logging.warning("Intro: short match without confirmation, manual skip only")
+                return Detection(max(candidates, key=lambda pair: pair[1] - pair[0]), False)
+            logging.warning("Intro: no matching opening among %d peers", len(seen) - 1)
+    except (OSError, sqlite3.Error) as exc:
+        logging.warning("Intro: cache or file unavailable (%s)", type(exc).__name__)
     return None
