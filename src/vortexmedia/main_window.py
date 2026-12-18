@@ -27,6 +27,7 @@ from .media import VIDEO, LISTS, SUBS, open_filter, local, clock
 from .mini import MiniWindow
 from .tracks import TrackMenu, TrackReader
 from .video import VideoItem
+from .updates import Updates
 
 RATES = (0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3)
 NORMAL_MINIMUM = QSize(650, 380)
@@ -64,6 +65,7 @@ class Player(QWidget):
         storage = storage or Storage()
         self.settings = storage.settings
         set_language(self.settings.value("language", "ru"))
+        self.updates = Updates(self)
         self.track_reader = TrackReader(self)
         self.wheel_delta = 0
         self.arrow = None
@@ -580,6 +582,10 @@ class Player(QWidget):
         menu.addAction(tr("Горячие клавиши") + "\tF1", self.help)
         if sys.platform == "win32":
             menu.addAction(tr("Приложения по умолчанию Windows…"), self.default_apps)
+        checking = self.updates.reply is not None
+        update = menu.addAction(tr("Проверка обновлений…") if checking else tr("Проверить обновления"),
+                                self.updates.check)
+        update.setEnabled(not checking)
         menu.addAction(tr("Закрыть") + "\tCtrl+Q", self.close)
         return menu
 
@@ -676,6 +682,7 @@ class Player(QWidget):
         self.timer.stop()
         self.cancel_arrow()
         self.click_timer.stop()
+        self.updates.cancel()
         self.playback.close()
         event.accept()
 

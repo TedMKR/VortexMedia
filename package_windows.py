@@ -33,7 +33,7 @@ with open("build/video_types.nsh", "w") as out:
 qt = stage / "PySide6"
 modules = {"Core", "Gui", "Widgets", "Multimedia", "MultimediaWidgets", "Network", "Svg", "OpenGL"}
 keep = {f"Qt{x}.pyd" for x in modules} | {f"Qt6{x}.dll" for x in modules}
-keep.update(["translations/qtbase_ru.qm", "translations/qtbase_zh_CN.qm", "pyside6.abi3.dll", "opengl32sw.dll", "plugins/platforms/qwindows.dll",
+keep.update(["plugins/tls/qschannelbackend.dll", "translations/qtbase_ru.qm", "translations/qtbase_zh_CN.qm", "pyside6.abi3.dll", "opengl32sw.dll", "plugins/platforms/qwindows.dll",
              "plugins/multimedia/ffmpegmediaplugin.dll", "plugins/styles/qmodernwindowsstyle.dll"])
 for path in qt.rglob("*"):
     if path.is_dir() or path.relative_to(qt).as_posix() in keep:

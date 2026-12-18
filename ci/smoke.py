@@ -28,6 +28,8 @@ def run(clip, root):
     if not fingerprint(executable(), clip, Event()):
         raise RuntimeError("Installed Chromaprint could not decode audio")
     app = QApplication([])
+    from PySide6.QtNetwork import QSslSocket
+    assert QSslSocket.supportsSsl(), "Missing TLS backend for update checks"
     app.setStyleSheet(main_window.STYLE)
     window = main_window.Player(Storage(folder=clip.parent / sys.argv[3]))
     expected = {"ru": "Меню", "en": "Menu", "zh_CN": "菜单"}[sys.argv[3]]

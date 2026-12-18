@@ -743,12 +743,37 @@ class Playback(unittest.TestCase):
             ask.assert_called_once()
         self.assertEqual(w.session.current, self.file)
 
+    def test_update_check_requires_consent_to_download(self):
+        from unittest.mock import Mock
+        from PySide6.QtNetwork import QNetworkReply
+        updates = self.w.updates
+        updates.manager = Mock()
+        reply = updates.manager.get.return_value
+        reply.error.return_value = QNetworkReply.NoError
+        reply.readAll.return_value = b'{"tag_name":"v99.0.0"}'
+        with patch.dict(os.environ, {"FLATPAK_ID": ""}), patch.object(updates, "open_url") as browse:
+            menu = self.w.main_menu()
+            next(a for a in menu.actions() if a.text() == "Проверить обновления").trigger()
+            updates.check()
+            updates.manager.get.assert_called_once()
+            updates.finished()
+            dialog = self.w.findChild(PlayerDialog)
+            browse.assert_not_called()
+            dialog.reject()
+            browse.assert_not_called()
+            QTest.qWait(20)
+            updates.check()
+            updates.finished()
+            self.w.findChild(PlayerDialog).accept()
+            browse.assert_called_once()
+            self.assertIn("v99.0.0", browse.call_args.args[0])
+
     def test_popup_style_and_actions(self):
         from PySide6.QtWidgets import QMenu
         w = self.w
         menu = w.main_menu()
         rates = menu.findChild(QMenu)
-        resume = PlayerDialog(w, "VortexMedia", "Продолжить просмотр с 01:30?", confirm=True)
+        resume = PlayerDialog(w, "VortexMedia", "Продолжить просмотр с 01:30?", actions=("С начала", "Продолжить"))
         warning = PlayerDialog(w, "Видео", "Не удалось открыть файл")
         for popup in (menu, rates, w.track_menu(), resume, warning):
             self.assertTrue(popup.testAttribute(Qt.WA_TranslucentBackground))

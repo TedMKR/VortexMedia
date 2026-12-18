@@ -37,7 +37,9 @@ class Episodes(unittest.TestCase):
                 episodes.append(path)
             a, b, c = episodes
             for path, peer, delay in [(a, b, 9), (b, a, 24), (c, b, 17)]:
-                start, end = detect(folder, path, [peer], Event())
+                result = detect(folder, path, [peer], Event())
+                self.assertTrue(result.confirmed)
+                start, end = result.interval
                 self.assertAlmostEqual(start, delay * 1000, delta=2500)
                 self.assertAlmostEqual(end, (delay + 42) * 1000, delta=2500)
                 self.assertLessEqual(end, (delay + 42) * 1000)
@@ -56,3 +58,36 @@ class Episodes(unittest.TestCase):
             self.assertIsNone(detect(folder, folder / "one.mkv", [folder / "two.mkv"], cancelled))
             read.assert_not_called()
             self.assertFalse((folder / "intros.sqlite3").exists())
+
+    def test_short_and_edited_themes(self):
+        import sqlite3
+        from vortexmedia.intro import identity
+
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            long = music(99, 30)
+            short = long[:10*8000] + long[20*8000:]
+            episodes = []
+            for delay, theme in [(7, short), (14, long), (20, short)]:
+                path = folder / f"{delay}.mkv"
+                data = music(delay, delay) + theme + music(delay+70, 15)
+                subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "u8", "-ar", "8000",
+                                "-ac", "1", "-i", "-", "-ar", "44100", "-c:a", "aac", str(path)],
+                               input=data, check=True)
+                episodes.append(path)
+            a, b, c = episodes
+            db = sqlite3.connect(folder / "intros.sqlite3")
+            db.execute("CREATE TABLE matches_v1 (episode TEXT, peer TEXT, start INT, end INT)")
+            db.execute("INSERT INTO matches_v1 VALUES (?, ?, 0, 0)", (identity(a), identity(b)))
+            db.commit()
+            db.close()
+            single = detect(folder, a, [b, b], Event())
+            self.assertFalse(single.confirmed)
+            self.assertAlmostEqual(single.interval[1], 27000, delta=3000)
+            both = detect(folder, a, [b, c], Event())
+            self.assertTrue(both.confirmed)
+            self.assertAlmostEqual(both.interval[0], 7000, delta=3000)
+            self.assertAlmostEqual(both.interval[1], 27000, delta=3000)
+            reverse = detect(folder, b, [a], Event())
+            self.assertFalse(reverse.confirmed)
+            self.assertAlmostEqual(reverse.interval[1], 44000, delta=3000)

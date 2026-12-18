@@ -26,7 +26,7 @@ class IntroDetector(unittest.TestCase):
         words = [rng.getrandbits(32) for _ in range(3000)]
         self.assertIsNone(match([0] * 3000, [0] * 1500))
         self.assertIsNone(match(words, words))
-        self.assertIsNone(match(words[:1500], words[1400:]))
+        self.assertIsNone(match(words[:1500], words[1440:]))
 
     def test_single_seek_and_cancellation(self):
         engine, storage = Mock(), Mock()
@@ -61,3 +61,30 @@ class IntroDetector(unittest.TestCase):
         self.assertEqual(changes, [True, False, True, False])
         intro.skip_now()
         engine.seek.assert_not_called()
+
+    def test_short_unconfirmed_match_is_manual_even_with_auto_enabled(self):
+        from vortexmedia.intro import Detection
+        engine, storage = Mock(), Mock()
+        storage.settings.value.return_value = True
+        engine.position.return_value = 12_000
+        engine.duration.return_value = 500_000
+        engine.is_playing.return_value = True
+        intro = IntroSkip(None, engine, storage)
+        intro.found(Detection((10_000, 21_000), False))
+        self.assertTrue(intro.available)
+        intro.skip()
+        engine.seek.assert_not_called()
+        intro.skip_now()
+        engine.seek.assert_called_once_with(21_000)
+
+    def test_four_neighbors_at_folder_boundary(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        engine, storage = Mock(), Mock()
+        engine.duration.return_value = 500_000
+        intro = IntroSkip(None, engine, storage)
+        files = [Path(f"season/{n}.mkv") for n in range(6)]
+        session = Mock(index=0, files=files, current=files[0])
+        with patch.object(intro.analysis, "submit") as submit:
+            intro.start(session)
+            self.assertEqual(submit.call_args.args[3], files[1:5])

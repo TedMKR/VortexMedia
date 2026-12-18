@@ -85,7 +85,7 @@ class RoundedWindow:
 
 
 class PlayerDialog(RoundedWindow, QDialog):
-    def __init__(self, parent, title, message, confirm=False):
+    def __init__(self, parent, title, message, actions=None):
         super().__init__(parent)
         self.setup_panel()
         self.setWindowTitle(title)
@@ -110,11 +110,11 @@ class PlayerDialog(RoundedWindow, QDialog):
         buttons = QHBoxLayout()
         layout.addLayout(buttons)
         buttons.addStretch()
-        if confirm:
-            restart = Button(tr("С начала"))
-            restart.clicked.connect(self.reject)
-            buttons.addWidget(restart)
-        accept = Button(tr("Продолжить") if confirm else tr("ОК"))
+        if actions:
+            cancel = Button(actions[0])
+            cancel.clicked.connect(self.reject)
+            buttons.addWidget(cancel)
+        accept = Button(actions[1] if actions else tr("ОК"))
         accept.setObjectName("primary")
         accept.setDefault(True)
         accept.clicked.connect(self.accept)
@@ -122,7 +122,7 @@ class PlayerDialog(RoundedWindow, QDialog):
 
     @classmethod
     def resume(cls, parent, position):
-        dialog = cls(parent, "VortexMedia", tr("Продолжить просмотр с {position}?").format(position=position), confirm=True)
+        dialog = cls(parent, "VortexMedia", tr("Продолжить просмотр с {position}?").format(position=position), actions=(tr("С начала"), tr("Продолжить")))
         result = dialog.exec()
         dialog.deleteLater()
         return result == QDialog.Accepted
