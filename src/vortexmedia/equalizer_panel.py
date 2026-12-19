@@ -173,7 +173,7 @@ class EqualizerPanel(RoundedWindow, QDialog):
         row.addWidget(self.reset)
         grid = QGridLayout()
         grid.setHorizontalSpacing(8)
-        grid.setRowMinimumHeight(1, 168)
+        grid.setRowMinimumHeight(0, 168)
         self.setMinimumWidth(592)
         grid.setVerticalSpacing(2)
         body.addLayout(grid)
@@ -187,21 +187,17 @@ class EqualizerPanel(RoundedWindow, QDialog):
             label.setObjectName("eqLabel")
             label.setFixedHeight(18)
             scale.addWidget(label, alignment=Qt.AlignRight)
-        grid.addLayout(scale, 1, 0)
-        self.sliders, self.readings = [], []
+        grid.addLayout(scale, 0, 0)
+        self.sliders = []
         for i, (hz, value) in enumerate(zip(BANDS, load_gains(settings)), 1):
             text = f"{hz} " + tr("Гц") if hz < 1000 else f"{hz//1000} " + tr("кГц")
             band = Band(text, value)
             band.valueChanged.connect(self.apply)
             self.sliders.append(band)
-            reading = QLabel()
-            reading.setObjectName("eqValue")
-            self.readings.append(reading)
-            grid.addWidget(reading, 0, i, Qt.AlignCenter)
-            grid.addWidget(band, 1, i, Qt.AlignHCenter)
+            grid.addWidget(band, 0, i, Qt.AlignHCenter)
             label = QLabel(text)
             label.setObjectName("eqLabel")
-            grid.addWidget(label, 2, i, Qt.AlignCenter)
+            grid.addWidget(label, 1, i, Qt.AlignCenter)
         self.notice = QLabel(tr("Эквалайзер недоступен. Используется обычный звук."))
         body.addWidget(self.notice)
         self.notice.setVisible(audio.failed)
@@ -231,10 +227,8 @@ class EqualizerPanel(RoundedWindow, QDialog):
         self.status.setText(tr("Вкл.") if enabled else tr("Откл."))
         self.preset.setEnabled(enabled)
         self.reset.setEnabled(enabled and gains != FLAT)
-        for band, value, label in zip(self.sliders, gains, self.readings):
+        for band in self.sliders:
             band.setEnabled(enabled)
-            label.setEnabled(enabled)
-            label.setText(f"{value:+}" if value else "0")
         current = tr("Своя")
         for action, (name, values) in zip(self.choices.actions(), PRESETS.items()):
             action.setChecked(values == gains)

@@ -214,9 +214,8 @@ QSlider[keyboardFocus="true"]::groove:horizontal {{background:{c.HEADING};}}
 QSlider[keyboardFocus="true"]::sub-page:horizontal {{background:{c.ACCENT_HOVER};}}
 QSlider::handle:horizontal {{width:12px;background:{c.TEXT};margin:-4px 0;border-radius:6px;}}
 QLabel#eqLabel {{font-size:12px;color:{c.MUTED};}}
-QLabel#eqValue {{font-size:13px;font-weight:600;color:{c.HEADING};}}
 QPushButton#eqPreset {{text-align:left;}}
-QFrame#playerDialog QPushButton:disabled,QLabel#eqValue:disabled {{color:{c.SCROLL};}}
+QFrame#playerDialog QPushButton:disabled {{color:{c.SCROLL};}}
 QLabel#caption {{background:{c.CAPTION};font-size:21px;padding:5px;border-radius:6px;}}
 QLabel#key {{color:{c.ACCENT};background:{c.TINT};border-radius:6px;padding:3px 7px;font-weight:600;}}
 QFrame#shortcuts QLabel#menuHeading,QFrame#playerDialog QLabel#menuHeading {{padding:0;font-size:17px;}}
