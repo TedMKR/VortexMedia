@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 export PYTHONPATH="$PWD/src"
 stage=build/macos
 mkdir -p "$stage/licenses" "$stage/VortexMedia.iconset" dist/macos
+clang -O3 -dynamiclib -arch arm64 -arch x86_64 src/vortexmedia/equalizer.c -o "$stage/vortexeq.dylib"
 bash ci/fpcalc.sh macos "$stage"
 mv "$stage/Chromaprint-LICENSE.md" "$stage/licenses/"
 cp LICENSE "$stage/licenses/"

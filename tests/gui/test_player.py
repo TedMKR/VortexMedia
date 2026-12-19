@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import Qt, QSettings
+from PySide6.QtCore import QPoint, Qt, QSettings
 from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton
 from PySide6.QtTest import QTest
 from vortexmedia.storage import Storage, media_key
@@ -80,6 +80,13 @@ class Playback(unittest.TestCase):
                            if any(a.text() == name for a in m.actions()))
             next(a for a in submenu.actions() if a.text() == name).trigger()
             self.assertEqual(language(), code)
+            manual, automatic = {
+                "ru": ("Пропустить заставку", "Пропускать заставки автоматически"),
+                "en": ("Skip intro", "Skip intros automatically"),
+                "zh_CN": ("跳过片头", "自动跳过片头"),
+            }[code]
+            self.assertEqual(w.skip_button.text(), manual)
+            self.assertIn(automatic, [a.text() for a in w.main_menu().actions()])
             self.assertEqual(w.settings.value("language"), code)
             self.assertEqual(w.menu_button.toolTip(), menu)
             self.assertEqual(w.guide.title.text(), shortcuts)
@@ -768,6 +775,43 @@ class Playback(unittest.TestCase):
             browse.assert_called_once()
             self.assertIn("v99.0.0", browse.call_args.args[0])
 
+    def test_equalizer_adjust_bypass_restore_reset(self):
+        from vortexmedia.equalizer_panel import EqualizerPanel, PRESETS
+        from vortexmedia.equalizer import FLAT
+
+        w = self.w
+        menu = w.main_menu()
+        next(a for a in menu.actions() if a.text() == "Эквалайзер").trigger()
+        panel = w.findChild(EqualizerPanel)
+        self.assertEqual(len(panel.sliders), 9)
+        self.assertTrue(panel.testAttribute(Qt.WA_TranslucentBackground))
+        self.assertFalse(panel.preset.isEnabled())
+        QTest.mouseClick(panel.toggle, Qt.LeftButton)
+        self.assertTrue(panel.preset.isEnabled())
+        band = panel.sliders[0]
+        self.assertEqual(band.height(), 168)
+        QTest.mouseClick(band, Qt.LeftButton, pos=band.rect().topLeft() + QPoint(20, 12))
+        self.assertEqual(w.engine.equalizer.gains[0], 12)
+        QTest.mouseDClick(band, Qt.LeftButton)
+        self.assertEqual(w.engine.equalizer.gains, FLAT)
+        panel.preset.click()
+        self.assertTrue(panel.choices.isVisible())
+        next(a for a in panel.choices.actions() if a.text() == "Кино").trigger()
+        panel.choices.hide()
+        self.assertIn("Кино", panel.preset.text())
+        panel.toggle.click()
+        self.assertEqual(w.engine.equalizer.gains, FLAT)
+        panel.close()
+        QTest.qWait(20)
+        w.show_equalizer()
+        panel = w.findChild(EqualizerPanel)
+        self.assertFalse(panel.toggle.isChecked())
+        panel.toggle.click()
+        self.assertEqual(w.engine.equalizer.gains, PRESETS["Кино"])
+        next(b for b in panel.findChildren(QPushButton) if b.text() == "Сбросить").click()
+        self.assertEqual(w.engine.equalizer.gains, FLAT)
+        panel.close()
+
     def test_popup_style_and_actions(self):
         from PySide6.QtWidgets import QMenu
         w = self.w
@@ -974,7 +1018,7 @@ class Playback(unittest.TestCase):
         w.engine.seek(15_000)
         self.assertTrue(w.skip_button.isVisible())
         menu = w.main_menu()
-        option = next(a for a in menu.actions() if a.text() == "Пропускать опенинги автоматически")
+        option = next(a for a in menu.actions() if a.text() == "Пропускать заставки автоматически")
         self.assertFalse(option.isChecked())
         option.trigger()
         self.assertTrue(w.settings.value("skip_openings", type=bool))
@@ -996,7 +1040,7 @@ class Playback(unittest.TestCase):
         # Explicitly turning automatic skipping back on should take effect
         # in this episode, even after rewinding a previously skipped opening.
         menu = w.main_menu()
-        option = next(a for a in menu.actions() if a.text() == "Пропускать опенинги автоматически")
+        option = next(a for a in menu.actions() if a.text() == "Пропускать заставки автоматически")
         option.trigger()
         self.assertFalse(w.playback.intro.automatic)
         option.trigger()

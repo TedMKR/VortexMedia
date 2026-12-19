@@ -27,6 +27,10 @@ def run(clip, root):
         raise RuntimeError("Unexpected player module")
     if not fingerprint(executable(), clip, Event()):
         raise RuntimeError("Installed Chromaprint could not decode audio")
+    from vortexmedia.equalizer import Filter
+    eq = Filter()
+    eq.configure((3,) * 9, 48000)
+    assert eq.apply(bytes(64)) == bytes(64)
     app = QApplication([])
     from PySide6.QtNetwork import QSslSocket
     assert QSslSocket.supportsSsl(), "Missing TLS backend for update checks"

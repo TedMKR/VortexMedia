@@ -48,7 +48,10 @@ for d in sorted(qt.rglob("*"), reverse=True):
     if d.is_dir() and not any(d.iterdir()):
         d.rmdir()
 shutil.copytree("src/vortexmedia", stage / "src/vortexmedia",
-                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.c", "vortexeq.*"))
+subprocess.run(["x86_64-w64-mingw32-gcc", "-O3", "-shared", "-static-libgcc",
+                "src/vortexmedia/equalizer.c", "-o", stage / "src/vortexmedia/vortexeq.dll", "-lm"],
+               check=True)
 for file in ("player.py", "README.md", "LICENSE"):
     shutil.copy(file, stage)
 for license in ("LGPL-2.1", "LGPL-3", "GPL-3"):
