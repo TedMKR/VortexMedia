@@ -17,6 +17,10 @@ def smoke_test(path):
 
     if not fingerprint(executable(), Path(path), Event()):
         raise RuntimeError("Packaged Chromaprint could not decode audio")
+    from vortexmedia.equalizer import Filter
+    eq = Filter()
+    eq.configure((3,) * 9, 48000)
+    assert eq.apply(bytes(64)) == bytes(64)
     app = QApplication([])
     app.setStyleSheet(main_window.STYLE)
     with tempfile.TemporaryDirectory() as directory:

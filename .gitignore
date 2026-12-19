@@ -3,3 +3,5 @@ build/
 dist/
 __pycache__/
 *.log
+
+/src/vortexmedia/vortexeq.*

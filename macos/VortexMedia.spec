@@ -10,7 +10,9 @@ build = root / "build" / "macos"
 analysis = Analysis(
     [str(root / "ci" / "entry.py")],
     pathex=[str(root), str(root / "src")],
-    binaries=collect_dynamic_libs("pymediainfo") + [(str(build / "fpcalc"), ".")],
+    binaries=collect_dynamic_libs("pymediainfo") + [
+        (str(build / "fpcalc"), "."), (str(build / "vortexeq.dylib"), ".")
+    ],
     datas=[(str(build / "licenses"), "licenses")],
 )
 exe = EXE(

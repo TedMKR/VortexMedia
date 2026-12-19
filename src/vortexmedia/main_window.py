@@ -20,6 +20,7 @@ from .controls import SeekBar, ShortcutPanel, Timeline
 from .branding import APP_ICON, WORDMARK
 from .design import STYLE, Button, KeyboardFocus, PlayerDialog, PopupMenu, TransportButton, icon, pix
 from .engine import Engine
+from .equalizer_panel import EqualizerPanel, load_gains
 from .playback import PlaybackController
 from .storage import Storage
 from .platform_services import default_apps, keep_awake
@@ -83,6 +84,8 @@ class Player(QWidget):
         self.view.setFocusPolicy(Qt.NoFocus)
         self.view.viewport().setMouseTracking(True)
         self.engine = Engine(self, self.video)
+        if self.settings.value("eq/enabled", False, type=bool):
+            self.engine.equalizer.configure(load_gains(self.settings))
         self.playback = PlaybackController(self, self.engine, storage, self.confirm_resume)
         self.session = self.playback.session
         self.playback.starting.connect(self.prepare)
@@ -549,6 +552,10 @@ class Player(QWidget):
         except OSError as exc:
             self.warn(tr("Не удалось открыть настройки Windows.") + f"\n{exc}")
 
+    def show_equalizer(self):
+        dialog = EqualizerPanel(self, self.engine.equalizer, self.settings)
+        dialog.open()
+
     def main_menu(self):
         menu = PopupMenu(self)
         menu.heading(tr("Воспроизведение"))
@@ -560,6 +567,7 @@ class Player(QWidget):
             action.setChecked(rate == self.engine.speed())
             action.triggered.connect(lambda _, r=rate: self.engine.set_speed(r))
         self.video.quality_menu(menu)
+        menu.addAction(tr("Эквалайзер"), self.show_equalizer)
         skip = menu.addAction(tr("Пропускать опенинги автоматически"))
         skip.setCheckable(True)
         skip.setChecked(self.playback.intro.automatic)

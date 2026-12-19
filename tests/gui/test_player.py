@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6.QtCore import Qt, QSettings
+from PySide6.QtCore import QPoint, Qt, QSettings
 from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton
 from PySide6.QtTest import QTest
 from vortexmedia.storage import Storage, media_key
@@ -767,6 +767,43 @@ class Playback(unittest.TestCase):
             self.w.findChild(PlayerDialog).accept()
             browse.assert_called_once()
             self.assertIn("v99.0.0", browse.call_args.args[0])
+
+    def test_equalizer_adjust_bypass_restore_reset(self):
+        from vortexmedia.equalizer_panel import EqualizerPanel, PRESETS
+        from vortexmedia.equalizer import FLAT
+
+        w = self.w
+        menu = w.main_menu()
+        next(a for a in menu.actions() if a.text() == "Эквалайзер").trigger()
+        panel = w.findChild(EqualizerPanel)
+        self.assertEqual(len(panel.sliders), 9)
+        self.assertTrue(panel.testAttribute(Qt.WA_TranslucentBackground))
+        self.assertFalse(panel.preset.isEnabled())
+        QTest.mouseClick(panel.toggle, Qt.LeftButton)
+        self.assertTrue(panel.preset.isEnabled())
+        band = panel.sliders[0]
+        self.assertEqual(band.height(), 168)
+        QTest.mouseClick(band, Qt.LeftButton, pos=band.rect().topLeft() + QPoint(20, 12))
+        self.assertEqual(w.engine.equalizer.gains[0], 12)
+        QTest.mouseDClick(band, Qt.LeftButton)
+        self.assertEqual(w.engine.equalizer.gains, FLAT)
+        panel.preset.click()
+        self.assertTrue(panel.choices.isVisible())
+        next(a for a in panel.choices.actions() if a.text() == "Кино").trigger()
+        panel.choices.hide()
+        self.assertIn("Кино", panel.preset.text())
+        panel.toggle.click()
+        self.assertEqual(w.engine.equalizer.gains, FLAT)
+        panel.close()
+        QTest.qWait(20)
+        w.show_equalizer()
+        panel = w.findChild(EqualizerPanel)
+        self.assertFalse(panel.toggle.isChecked())
+        panel.toggle.click()
+        self.assertEqual(w.engine.equalizer.gains, PRESETS["Кино"])
+        next(b for b in panel.findChildren(QPushButton) if b.text() == "Сбросить").click()
+        self.assertEqual(w.engine.equalizer.gains, FLAT)
+        panel.close()
 
     def test_popup_style_and_actions(self):
         from PySide6.QtWidgets import QMenu

@@ -44,6 +44,12 @@ Drop a video onto the window or press **Ctrl+O**. VortexMedia queues the other v
 
 Choose **English**, **Русский**, or **简体中文** under **… → Interface language**.
 
+## Equalizer
+
+Open **… → Equalizer** and turn on the switch. Adjust nine bands from 62 Hz to 16 kHz by up to 12 dB, or choose **Flat**, **Voice**, **Bass** or **Cinema** from the preset dropdown. Double-click a slider to center it. **Off** preserves your settings for comparison and **Reset** returns all bands to zero. Changes take effect immediately and persist between sessions.
+
+Active processing uses stereo output at 48 kHz. Flat or disabled settings use the standard audio path. If stereo float output is unavailable, playback continues with standard audio.
+
 ## Skipping openings
 
 Put episodes from one season together. For videos at least three minutes long, VortexMedia compares the first ten minutes of audio with up to four nearby videos in the same folder and queue. It looks for approximately 10–150 seconds of matching audio. It can align two parts of a theme when one edition cuts out a middle section.
@@ -145,6 +151,11 @@ Use a Python 3.12 virtual environment. Tests require FFmpeg with libx264 on your
 
 ```sh
 python -m pip install -r requirements.txt
+# Build the equalizer once for source runs (release packages include it).
+# Linux
+cc -O3 -shared -fPIC src/vortexmedia/equalizer.c -lm -o src/vortexmedia/vortexeq.so
+# macOS: clang -O3 -dynamiclib src/vortexmedia/equalizer.c -o src/vortexmedia/vortexeq.dylib
+# Windows (MinGW): gcc -O3 -shared -static-libgcc src/vortexmedia/equalizer.c -lm -o src/vortexmedia/vortexeq.dll
 python player.py
 python -m unittest -v
 ```

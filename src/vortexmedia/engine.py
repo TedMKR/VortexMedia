@@ -3,6 +3,7 @@ from PySide6.QtCore import QObject, QUrl, Signal, Slot
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 
 from .media import local
+from .audio import EqualizedAudio
 
 
 class Engine(QObject):
@@ -18,6 +19,8 @@ class Engine(QObject):
     def __init__(self, parent, output):
         super().__init__(parent)
         self._audio = QAudioOutput(self)
+        self.equalizer = EqualizedAudio(self, self._audio)
+        self.playingChanged.connect(self.equalizer.playing)
         self._output = output
         self._generation = 0
         self._player = self._decoder()
@@ -52,6 +55,9 @@ class Engine(QObject):
         if self.sender() is not self._player:
             return
         if status == QMediaPlayer.LoadedMedia:
+            if self.has_audio() and self.equalizer.player is None:
+                self.equalizer.player = self._player
+                self.equalizer.restart()
             self.loaded.emit(self._generation)
         elif status == QMediaPlayer.EndOfMedia:
             self.ended.emit(self._generation)
@@ -61,6 +67,8 @@ class Engine(QObject):
             self.failed.emit(self._generation, message)
 
     def _release(self):
+        self.equalizer.detach(restore=False)
+        self.equalizer.player = None
         old = self._player
         self._generation = -1
         old.stop()
@@ -90,16 +98,19 @@ class Engine(QObject):
 
     def seek(self, ms):
         self.seeking.emit()
+        self.equalizer.reset()
         self._player.setPosition(max(0, min(ms, self.duration())))
 
     def at_end(self):
         return self._player.mediaStatus() == QMediaPlayer.EndOfMedia
 
     def set_volume(self, value):
-        self._audio.setVolume(value)
+        self.equalizer.volume = value
+        self.equalizer.update_volume()
 
     def set_muted(self, muted):
         self._audio.setMuted(muted)
+        self.equalizer.update_volume()
 
     def muted(self):
         return self._audio.isMuted()
@@ -126,7 +137,9 @@ class Engine(QObject):
         return self._player.playbackRate()
 
     def set_speed(self, rate):
-        return self._player.setPlaybackRate(rate)
+        self._player.setPlaybackRate(rate)
+        if self.equalizer.tap:
+            self.equalizer.set_rate()
 
     def audio_tracks(self):
         return self._player.audioTracks()
@@ -141,6 +154,7 @@ class Engine(QObject):
         return self._player.activeSubtitleTrack()
 
     def select_audio_track(self, index):
+        self.equalizer.reset()
         return self._player.setActiveAudioTrack(index)
 
     def select_subtitle_track(self, index):
