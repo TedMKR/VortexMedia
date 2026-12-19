@@ -154,7 +154,7 @@ class Player(QWidget):
                 widget.installEventFilter(self.keyboard_focus)
 
     def refresh_labels(self):
-        self.skip_button.setText(tr("Пропустить опенинг"))
+        self.skip_button.setText(tr("Пропустить заставку"))
         self.skip_button.adjustSize()
         self.place_overlays()
         self.hint.setText(tr("Перетащите сюда видео или плейлист"))
@@ -568,7 +568,7 @@ class Player(QWidget):
             action.triggered.connect(lambda _, r=rate: self.engine.set_speed(r))
         self.video.quality_menu(menu)
         menu.addAction(tr("Эквалайзер"), self.show_equalizer)
-        skip = menu.addAction(tr("Пропускать опенинги автоматически"))
+        skip = menu.addAction(tr("Пропускать заставки автоматически"))
         skip.setCheckable(True)
         skip.setChecked(self.playback.intro.automatic)
         skip.toggled.connect(self.playback.intro.configure)

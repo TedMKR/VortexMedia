@@ -1011,7 +1011,7 @@ class Playback(unittest.TestCase):
         w.engine.seek(15_000)
         self.assertTrue(w.skip_button.isVisible())
         menu = w.main_menu()
-        option = next(a for a in menu.actions() if a.text() == "Пропускать опенинги автоматически")
+        option = next(a for a in menu.actions() if a.text() == "Пропускать заставки автоматически")
         self.assertFalse(option.isChecked())
         option.trigger()
         self.assertTrue(w.settings.value("skip_openings", type=bool))
@@ -1033,7 +1033,7 @@ class Playback(unittest.TestCase):
         # Explicitly turning automatic skipping back on should take effect
         # in this episode, even after rewinding a previously skipped opening.
         menu = w.main_menu()
-        option = next(a for a in menu.actions() if a.text() == "Пропускать опенинги автоматически")
+        option = next(a for a in menu.actions() if a.text() == "Пропускать заставки автоматически")
         option.trigger()
         self.assertFalse(w.playback.intro.automatic)
         option.trigger()
