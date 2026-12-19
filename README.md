@@ -30,7 +30,7 @@
 
 <p align="center">
   <a href="docs/tracks.png"><img src="docs/tracks.png" width="49%" alt="Audio and subtitle tracks in Russian and English"></a>
-  <a href="docs/video-quality.png"><img src="docs/video-quality.png" width="49%" alt="Playback menu with video quality options and the automatic opening skip setting"></a>
+  <a href="docs/video-quality.png"><img src="docs/video-quality.png" width="49%" alt="Playback menu with video quality options and the automatic intro skip setting"></a>
 </p>
 
 ## Start watching
@@ -50,13 +50,13 @@ Open **… → Equalizer** and turn on the switch. Adjust nine bands from 62 Hz 
 
 Active processing uses stereo output at 48 kHz. Flat or disabled settings use the standard audio path. If stereo float output is unavailable, playback continues with standard audio.
 
-## Skipping openings
+## Skipping intros
 
 Put episodes from one season together. For videos at least three minutes long, VortexMedia compares the first ten minutes of audio with up to four nearby videos in the same folder and queue. It looks for approximately 10–150 seconds of matching audio. It can align two parts of a theme when one edition cuts out a middle section.
 
-During a detected opening, click **Skip opening** in the lower right, just above the playback bar. To skip automatically once per episode load, enable **… → Skip openings automatically**. Short matches require confirmation from two other episodes before automatic skipping. With only one match you can still skip manually. After a skip, rewinding lets you watch the opening again. Turn automatic skipping off and back on to re-enable it for the current episode.
+During a detected intro, click **Skip intro** in the lower right, just above the playback bar. To skip automatically once per episode load, enable **… → Skip intros automatically**. Short matches require confirmation from two other episodes before automatic skipping. With only one match you can still skip manually. After a skip, rewinding lets you watch the intro again. Turn automatic skipping off and back on to re-enable it for the current episode.
 
-The bundled Chromaprint tool selects an audio stream independently of the playback track. Analysis runs locally in the background. Different mixes may not match, and a repeated scene can be mistaken for an opening. VortexMedia stores hashed file identifiers and match times in `intros.sqlite3` in the application data folder. You can delete this file while the player is closed to clear the cache.
+The bundled Chromaprint tool selects an audio stream independently of the playback track. Analysis runs locally in the background. Different mixes may not match, and a repeated scene can be mistaken for an intro. VortexMedia stores hashed file identifiers and match times in `intros.sqlite3` in the application data folder. You can delete this file while the player is closed to clear the cache.
 
 Version 0.2.5 ignores older matches and misses. If detection fails, check `player.log` in the same folder (on Windows, `%LOCALAPPDATA%\VortexMedia`). The log distinguishes missing tools, decoding errors, missing neighbors, unconfirmed short matches and absent matches.
 
@@ -147,7 +147,7 @@ On Wayland, you may need to enable **Always on Top** in your window manager for 
 
 Release packages are built from their Git tag. Verify with `gh attestation verify FILE --repo TedMKR/VortexMedia`. Resume points and last playback times are stored locally in history.sqlite3 using hashed file paths. Existing resume points are imported on playback.
 
-Use a Python 3.12 virtual environment. Tests require FFmpeg with libx264 on your PATH. For opening detection and its integration tests, put [fpcalc 1.6.2](https://github.com/acoustid/chromaprint/releases/tag/v1.6.2) on PATH.
+Use a Python 3.12 virtual environment. Tests require FFmpeg with libx264 on your PATH. For intro detection and its integration tests, put [fpcalc 1.6.2](https://github.com/acoustid/chromaprint/releases/tag/v1.6.2) on PATH.
 
 ```sh
 python -m pip install -r requirements.txt

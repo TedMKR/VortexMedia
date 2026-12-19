@@ -80,6 +80,13 @@ class Playback(unittest.TestCase):
                            if any(a.text() == name for a in m.actions()))
             next(a for a in submenu.actions() if a.text() == name).trigger()
             self.assertEqual(language(), code)
+            manual, automatic = {
+                "ru": ("Пропустить заставку", "Пропускать заставки автоматически"),
+                "en": ("Skip intro", "Skip intros automatically"),
+                "zh_CN": ("跳过片头", "自动跳过片头"),
+            }[code]
+            self.assertEqual(w.skip_button.text(), manual)
+            self.assertIn(automatic, [a.text() for a in w.main_menu().actions()])
             self.assertEqual(w.settings.value("language"), code)
             self.assertEqual(w.menu_button.toolTip(), menu)
             self.assertEqual(w.guide.title.text(), shortcuts)
