@@ -24,13 +24,17 @@
 </p>
 
 <p align="center">
-  <a href="docs/playback.png"><img src="docs/playback.png" width="49%" alt="Video playback with the timeline and playback controls visible"></a>
-  <a href="docs/episode-queue.png"><img src="docs/episode-queue.png" width="49%" alt="Playlist editor with the current episode highlighted"></a>
+  <a href="docs/screenshots/skip-intro.png"><img src="docs/screenshots/skip-intro.png" width="100%" alt="Video playback with the Skip intro button above the controls"></a>
 </p>
 
 <p align="center">
-  <a href="docs/tracks.png"><img src="docs/tracks.png" width="49%" alt="Audio and subtitle tracks in Russian and English"></a>
-  <a href="docs/video-quality.png"><img src="docs/video-quality.png" width="49%" alt="Playback menu with video quality options and the automatic intro skip setting"></a>
+  <a href="docs/screenshots/audio-subtitles.png"><img src="docs/screenshots/audio-subtitles.png" width="49%" alt="Audio tracks and subtitles in Russian and English"></a>
+  <a href="docs/screenshots/playlist.png"><img src="docs/screenshots/playlist.png" width="49%" alt="Playlist editor with the current episode highlighted"></a>
+</p>
+
+<p align="center">
+  <a href="docs/screenshots/language.png"><img src="docs/screenshots/language.png" width="49%" alt="Interface language menu with Russian, English and Simplified Chinese"></a>
+  <a href="docs/screenshots/equalizer.png"><img src="docs/screenshots/equalizer.png" width="49%" alt="Nine-band equalizer with the Cinema preset enabled"></a>
 </p>
 
 ## Start watching
